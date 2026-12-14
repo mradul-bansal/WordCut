@@ -25,8 +25,15 @@ test('a minimum-sized gap between sub-millisecond word boundaries is selectable 
   await apply.click()
   await expect(page.locator('.words .silence.deleted')).toHaveCount(1)
   await expect(page.locator('.words .token:not(.silence)')).toHaveText(['Hello', 'Again'])
+  const summary = page.locator('.stats')
+  const removed = summary.locator('span').last()
+  await expect(removed).toHaveText('20 ms', { timeout: 3000 })
+  await expect(summary.locator('span').first()).toHaveAttribute('title', '00:30.000')
+  await expect(summary.locator('strong')).toHaveAttribute('title', '00:29.980')
   await button(page, 'Undo').click()
   await expect(page.locator('.words .silence.deleted')).toHaveCount(0)
+  await expect(removed).toHaveText('0.0 s')
+  await expect(summary.locator('strong')).toHaveAttribute('title', '00:30.000')
 })
 
 test('cut the second clip’s head, reopen the draft and cut the previous tail independently', async ({

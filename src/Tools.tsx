@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { defaultFillers, fillerWords, fillerKey, gapStatus, type Token, type Plan, fmt } from './edl'
 import { tr } from './i18n'
+import { editSummary } from './editSummary'
 import { selectedFiller, quotationMask } from './rough'
 import type { RoughOptions } from './RoughDialog'
 import { slider } from './Timeline'
@@ -57,6 +58,7 @@ export function Tools({
   suggestions,
   review,
 }: Props) {
+  const summary = editSummary(duration, edited.total)
   const [threshold, setThreshold] = useState(0.8)
   const [keep, setKeep] = useState(0.3)
   const [enabled, setEnabled] = useState<string[]>([...defaultFillers])
@@ -362,15 +364,15 @@ export function Tools({
             </h3>
             <div>
               {tr('原始时长', 'Original')}
-              <span>{fmt(duration, true)}</span>
+              <span title={summary.original}>{fmt(duration, true)}</span>
             </div>
             <div>
               {tr('已剪去', 'Removed')}
-              <span>{Math.max(0, duration - edited.total).toFixed(1)} s</span>
+              <span title={summary.precise}>{summary.removed}</span>
             </div>
             <div>
               {tr('剪辑后时长', 'Edited')}
-              <strong>{fmt(edited.total, true)}</strong>
+              <strong title={summary.edited}>{fmt(edited.total, true)}</strong>
             </div>
           </div>
         </div>
