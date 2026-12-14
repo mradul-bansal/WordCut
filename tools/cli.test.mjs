@@ -178,3 +178,16 @@ test('init and SDK agree on the inclusive 100ms metadata tolerance', async (t) =
     else assert.match(run(args, undefined, false), /matching original/)
   }
 })
+
+test('a cut at a missing VFR frame keeps later flashes and tones within one frame', async (t) => {
+  const { words, makeSource, measure } = await import('../scripts/video-clock.mjs')
+  const path = await temporary(t)
+  const file = makeSource(path('.'), 'vfr')
+  const script = path('clock.json')
+  await writeFile(script, JSON.stringify(words))
+  const job = JSON.parse(run(['init', script, '--media', file]))
+  job.edits = [{ op: 'cut', indices: [1, 3] }]
+  const output = path('out.mp4')
+  run(['render', '-', '--media', file, '--out', output], job)
+  measure(output, plan(job), 'cli', 'vfr')
+})

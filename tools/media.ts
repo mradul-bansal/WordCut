@@ -157,11 +157,16 @@ async function batch(
       let v = `[${frame}]`
       const picture = file.metadata.picture
       if (file.picture && picture && clip.end > picture.start && clip.start < picture.end) {
-        // Accurate seeks can land between frames. Anchor the first decoded
-        // frame to the cut while retaining real leading audio-only gaps.
+        // Seek timestamps retain the time between the cut and the next real
+        // frame. Cover that leading fraction only. Resetting all PTS to the
+        // first packet can advance an entire VFR take by a missing frame.
         const delay = seconds(Math.max(0, picture.start - clip.start))
+        // Compensate for the rounding of this clip’s output offset. Leave
+        // the final picture in place until its actual presentation end.
+        const phase = seconds(clip.offset - Math.round(clip.offset * fps) / fps)
+        const pts = `if(eq(N,0),${delay}/TB,max(${delay}/TB,PTS+${phase}/TB))`
         filters.push(
-          `[${i}:${file.picture.index}]setpts=PTS-STARTPTS+${delay}/TB,scale=${width}:${height}:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1,format=yuv420p[fg${i}]`,
+          `[${i}:${file.picture.index}]setpts='${pts}',scale=${width}:${height}:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1,format=yuv420p[fg${i}]`,
         )
         v += `[fg${i}]overlay=eof_action=pass:repeatlast=0:x=(W-w)/2:y=(H-h)/2,`
       }
