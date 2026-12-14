@@ -1,7 +1,7 @@
 import { build } from 'esbuild'
 import { rollup } from 'rollup'
 import { dts } from 'rollup-plugin-dts'
-import { mkdir, writeFile, readFile, copyFile, rm } from 'node:fs/promises'
+import { chmod, mkdir, writeFile, readFile, copyFile, rm } from 'node:fs/promises'
 import { z } from 'zod'
 import { jobSchema, edlSchema } from '../src/job.ts'
 import pkg from '../package.json' with { type: 'json' }
@@ -46,6 +46,24 @@ await build({
   mainFields: ['module', 'main'],
   external: ['zod'],
 })
+// All Node entry points use the same library as importers of the package.
+await build({
+  entryPoints: { cli: 'tools/cli.ts' },
+  outdir: dist,
+  format: 'esm',
+  bundle: true,
+  platform: 'node',
+  target: 'node22',
+  plugins: [
+    {
+      name: 'use-packaged-sdk',
+      setup(context) {
+        context.onResolve({ filter: /^\.\.\/src\/sdk$/ }, () => ({ path: './index.js', external: true }))
+      },
+    },
+  ],
+})
+await chmod(dist + '/cli.js', 0o755)
 const types = await rollup({
   input: 'src/sdk.ts',
   plugins: [dts({ tsconfig: './tsconfig.json' })],
@@ -66,6 +84,7 @@ await writeJson(dist + '/package.json', {
   sideEffects: false,
   exports: { '.': { types: './index.d.ts', import: './index.js' }, './*.schema.json': './*.schema.json' },
   types: './index.d.ts',
+  bin: { wordcut: './cli.js' },
   dependencies: { zod: deps.zod },
 })
 console.log('Built WordCut ' + version + ' in ' + dist)
