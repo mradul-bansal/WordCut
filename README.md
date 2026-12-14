@@ -6,7 +6,7 @@
 
 **[Open WordCut ↗](https://zzgtylor.github.io/WordCut/)** · [Listen to a real voice](https://zzgtylor.github.io/WordCut/voice/) · [Watch before & after](https://zzgtylor.github.io/WordCut/examples/) · [中文说明](#中文说明)
 
-[v0.4.2 — Reliability Update](./docs/v0.4.2.md) · [MP3 recovery](./docs/v0.4.1.md) · [Run locally](#run-locally) · [Compare editors](./docs/comparison.md) · [Test results](./docs/benchmarks.md) · [Roadmap](./ROADMAP.md) · [Contribute](./CONTRIBUTING.md)
+[Developer toolkit](./docs/developers.md) · [v0.4.2 — Reliability Update](./docs/v0.4.2.md) · [MP3 recovery](./docs/v0.4.1.md) · [Run locally](#run-locally) · [Compare editors](./docs/comparison.md) · [Test results](./docs/benchmarks.md) · [Roadmap](./ROADMAP.md) · [Contribute](./CONTRIBUTING.md)
 
 [![In 15 seconds, watch a false start disappear, three pauses shrink and the edited captions export to SRT.](./docs/wordcut-15s.gif)](https://zzgtylor.github.io/WordCut/)
 
@@ -133,6 +133,17 @@ Open the URL printed by Vite. Both `npm run dev` and `npm run build` prepare the
 
 The **EN / 中文** switch remembers your preference. Click a speaker’s name to update every paragraph and caption for that speaker. Use **⌘ / Ctrl + Z** to undo, **⌘ / Ctrl + Shift + Z** to redo, **⌘ / Ctrl + F** to search and **?** for shortcuts. Selecting deleted words and pressing Backspace restores them.
 
+## Automate an edit
+
+Use the [JavaScript SDK, Python package, CLI or local MCP tools](./docs/developers.md) with the same transcript edits as Studio. Try the [four-second example](./examples/two-takes.json) after `npm ci`. No media download or key is needed.
+
+```sh
+npm run build:tools
+node build/wordcut/cli.js export examples/two-takes.json --format srt
+```
+
+The resulting subtitles run for three seconds. Use [Docker](./docs/developers.md#docker) to self-host Studio or render local files with FFmpeg. Keep the original files and [Studio EDL](./schemas/edl-v5.schema.json) together to reopen an edit.
+
 ## Implementation and checks
 
 - [EDL](./src/edl.ts) preserves source timestamps. Gaps over 0.4 seconds become selectable tokens. A tail longer than 120 seconds after the last recognized word is locked and flagged. The guard checks timing, so it cannot detect every transcription error.
@@ -206,6 +217,10 @@ Can you test a short timeline in your video editor, or share a case where a fill
 英文示例默认粗剪剩 22.7 秒，保留开头的 “Well,”。上方动图按手动方式多删了这个词，得到 22.4 秒。两者均可复现。
 
 [真人剪口对听](https://zzgtylor.github.io/WordCut/voice/) · [视频剪前剪后](https://zzgtylor.github.io/WordCut/examples/) · [功能对比](./docs/comparison.md) · [长文件测试](./docs/benchmarks.md) · [公开路线图](./ROADMAP.md)
+
+### 开发者工具
+
+[开发者指南](./docs/developers.md#中文快速上手) 提供 JS/TS、Python、命令行、MCP 和 Docker 示例。用同一份 [JSON 任务](./examples/two-takes.json) 可复现剪点、生成字幕、在本机渲染成片，并将工程带回网页继续剪辑。
 
 ### 本地启动与试剪
 

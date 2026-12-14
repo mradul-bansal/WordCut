@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+image="wordcut-check-$$"
+temp="$(mktemp -d)"
+server=""
+finish_wordcut_container_checks() {
+  if [[ -n "$server" ]]; then
+    docker logs "$server" || true
+    docker rm -f "$server" > /dev/null || true
+  fi
+  docker image rm "$image:studio" "$image:cli" > /dev/null 2>&1 || true
+  rm -rf -- "$temp"
+}
+trap finish_wordcut_container_checks EXIT
+
+docker build --target studio --tag "$image:studio" .
+server="$(docker run --read-only --tmpfs /tmp --detach -p 127.0.0.1::8080 "$image:studio")"
+url="http://$(docker port "$server" 8080/tcp | head -1)"
+curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-connrefused "$url/health" | grep -Fx 'ok'
+curl -fsSI "$url/" | grep '200 OK'
+curl -fsS "$url/" | grep '<title>WordCut'
+curl -fsS "$url/demo-en.mp3" -o "$temp/demo.mp3"
+cmp "$temp/demo.mp3" public/demo-en.mp3
+curl -fsSI "$url/ort/ort-wasm-simd-threaded.jsep.wasm" | grep -i 'application/wasm'
+curl -fsS -r 0-31 "$url/examples/before.mp4" > "$temp/range"
+test "$(wc -c < "$temp/range")" -eq 32
+curl -fsS "$url/models/5332fcc3/Xenova/whisper-tiny/config.json" | grep '"whisper"'
+test "$(curl -sS -o /dev/null -w '%{http_code}' "$url/no-such-file")" = 404
+for i in {1..12};do
+  health="$(docker inspect --format '{{.State.Health.Status}}' "$server")"
+  if [[ "$health" == healthy ]]; then break; fi
+  sleep 1
+done
+test "$health" = healthy
+if docker logs "$server" 2>&1 | grep -E '\[(error|crit|emerg|alert)\]'; then exit 1; fi
+
+docker build --target cli --tag "$image:cli" .
+run_wordcut_container() {
+  docker run --rm --network none --read-only --tmpfs /tmp --user "$(id -u):$(id -g)" -i \
+    -v "$temp:/work" "$image:cli" "$@"
+}
+run_wordcut_container validate - < examples/two-takes.json | grep '"duration": 3'
+cp src/demo-en.json "$temp/words.json"
+run_wordcut_container init words.json --media demo.mp3 --out job.json
+run_wordcut_container render job.json --media demo.mp3 --out export.wav
+test -s "$temp/export.wav"
+echo 'Both WordCut Docker targets passed.'
