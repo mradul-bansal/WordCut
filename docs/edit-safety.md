@@ -33,7 +33,42 @@ The generated 12.012 s H.264/AAC clips have a nine-bit frame number across the t
 
 These are measurements on synthetic fixtures. The variable-rate example alternates full and half cadence, including a missing source frame at the second clip's start. It exposed a 45.29 ms early flash in the CLI. Keeping presentation timestamps after the first picture and accounting for the rounded cut position brought that marker within 1.17 ms. Studio samples the first 240 packets for its default rate. The CLI reads the container's reported average. Use a fixed-rate intermediate for frame-critical interchange.
 
-Both constant-rate paths start at frame 0 and end at frame 359. The variable-rate input ends at source frame 358. The FCPXML and legacy FCP 7 XML checks compare three source ranges and offsets at 30000/1001 fps. Media relinking and capture on real devices need separate checks in the receiving editor. Report a native result in [#3](https://github.com/zzgtylor/WordCut/issues/3).
+Both constant-rate paths start at frame 0 and end at frame 359. The variable-rate input ends at source frame 358. The FCPXML and legacy FCP 7 XML checks compare three source ranges and offsets at 30000/1001 fps. Report additional native results in [#3](https://github.com/zzgtylor/WordCut/issues/3).
+
+## Final Cut Pro round trip
+
+On 14 December 2026, we used Final Cut Pro 12.3 on macOS 27.3. An earlier FCPXML file passed Apple's 1.10 DTD but Final Cut warned about the sequence format. The corrected project declares Rec. 709 for the SDR timeline and gives camera media its own format record. The revised import showed no warning. This check covers a constant-rate synthetic clip. HDR, variable-rate phone recordings and native Premiere or Resolve imports still need separate checks.
+
+1. Set `WORDCUT_VIDEO_RESULTS` to an existing directory and run the video check above. Preserve the generated directory. Import its `clock.fcpxml` into an empty test library. Use only the generated `portrait.mp4`.
+2. Move a copy of that same source to a different folder. Use Relink Files → Original Media, select just the calibration clip and match it to the new copy. When Final Cut has copied the original into the library, select All in the relink sheet. Check the single match before confirming.
+3. Export the project XML again and confirm that the media reference uses the new location. Compare source in, timeline offset and duration in frames. The native 1.14 XML preserved all three rows at 30000/1001 fps. An omitted start means zero here.
+
+| Source in | Output offset | Duration | First and last retained source frames |
+| ---: | ---: | ---: | --- |
+| 0 | 0 | 60 | 0–59 |
+| 105 | 60 | 105 | 105–209 |
+| 255 | 165 | 105 | 255–359 |
+
+4. Export a ProRes movie at 180 × 320 with 48 kHz PCM audio. Set `MOV` to the local movie path. Run this from the repository root.
+
+```sh
+node --input-type=module - "$MOV" <<'JS'
+import assert from 'node:assert/strict'
+import { measure, readFrames, step } from './scripts/video-clock.mjs'
+const file = process.argv[2]
+const clips = [[0,60,0], [105,210,60], [255,360,165]].map(([a,b,o]) =>
+  ({start:a*step, end:b*step, offset:o*step}))
+measure(file, {duration:9.009, clips}, 'Native render', 'portrait')
+const frames = readFrames(file)
+assert.equal(frames.length, 270)
+frames.forEach(({source}, i) => assert.equal(source, i + (i < 60 ? 0 : i < 165 ? 45 : 90)))
+console.log('All 270 source frames match.')
+JS
+```
+
+The 9.009 s native export contained 270 pictures and 432,432 audio frames. Every decoded frame matched its expected source index. Flashes at 0.9009, 4.1041 and 7.8078 seconds matched the three audio onsets with a maximum measured difference of about 0.171 ms. The middle clip started at output frame 60 with zero frames of drift. These measurements concern the generated file, independent of display or Bluetooth latency.
+
+Final Cut Pro 实测只覆盖这段 29.97 fps 的合成竖屏视频。移动并重连原片后，三段剪点与回导 XML 完全一致，重新渲染的 270 帧逐帧匹配。真实手机变帧率、HDR 和其他剪辑软件仍需单独验证。
 
 ## Other checks
 

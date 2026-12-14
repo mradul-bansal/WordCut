@@ -91,7 +91,14 @@ test('the waveform button preserves both five-second controls and fits between l
   await page.goto('./')
   await page.locator('.wave').waitFor()
   for (const lang of ['en', 'zh']) {
-    if (lang === 'zh') await button(page, 'Switch to Chinese').click()
+    if (lang === 'zh') {
+      await button(page, 'Switch to Chinese').click()
+      // Loading the other sample remounts the editor. A detached transport
+      // reports zero-width buttons, regardless of the new viewport size.
+      await expect(button(page, '切换至英语')).toBeEnabled()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await expect(button(page, '重命名项目')).toContainText('城市漫游')
+    }
     for (const w of [
       320, 360, 390, 414, 460, 560, 561, 580, 640, 741, 760, 810, 901, 1024, 1101, 1150, 1201, 1366,
     ]) {
