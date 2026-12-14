@@ -1,0 +1,24 @@
+name: "Feature request / 功能建议"
+description: "Describe an editing or integration workflow / 描述剪辑或集成需求"
+title: "[Idea] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: "What are you trying to finish? / 你想完成什么？"
+      description: "Describe the input, your current steps and the obstacle. Use invented or public content."
+    validations:
+      required: true
+  - type: textarea
+    id: success
+    attributes:
+      label: "How would you check that it works? / 怎样验证效果？"
+      description: "A small example of the desired edit or output is useful. / 请给一个最小示例或预期输出。"
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: "Workarounds and constraints / 已有办法与限制"
+      description: "Mention any offline, accessibility, language or editor requirements. Please omit private data."

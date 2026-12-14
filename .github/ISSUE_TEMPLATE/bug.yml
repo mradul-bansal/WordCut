@@ -1,0 +1,58 @@
+name: "Bug report / 报告问题"
+description: "Report a reproducible editing, saving or export problem / 报告可复现的剪辑、保存或导出问题"
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please use a demo or invented words. A backup includes deleted text, file names and fingerprints.
+        请优先使用演示素材或虚构文稿。不要上传密钥、私人音视频、原始草稿、个人路径或未脱敏的截图。
+        For a security concern, use [private reporting](https://github.com/zzgtylor/WordCut/security/advisories/new).
+  - type: dropdown
+    id: area
+    attributes:
+      label: "Where did it happen? / 出现在哪个环节？"
+      options:
+        - "Import or transcription / 导入或转写"
+        - "Transcript, rough cut or waveform / 文稿、粗剪或波形"
+        - "Save, recovery or undo / 保存、恢复或撤销"
+        - "Preview or export / 试听或导出"
+        - "Subtitles or XML / 字幕或时间线交换"
+        - "SDK, CLI, Python, MCP or Docker"
+        - "Other / 其他"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: "Version, platform and browser or runtime / 版本、系统和浏览器或运行环境"
+      placeholder: "0.5.0 · Windows 11 · Chrome 158"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "How can we reproduce this? / 如何复现？"
+      description: "Give steps starting with a public demo or a small synthetic input. / 请从示例或自制测试素材开始列出操作。"
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: "Expected and observed results / 预期和实际结果"
+      description: "Include a timestamp, any error text and whether Undo or reload recovers the edit. / 请说明出错时间点、提示和能否恢复。"
+    validations:
+      required: true
+  - type: input
+    id: media
+    attributes:
+      label: "Media details if relevant / 相关素材参数"
+      placeholder: "MP4 H.264/AAC · 1080×1920 · variable fps · 48 kHz · 12 min"
+  - type: checkboxes
+    id: impact
+    attributes:
+      label: "Impact / 影响"
+      options:
+        - label: "Lost edits or an incorrect export / 修改丢失或导出错误"
+        - label: "The same steps worked in an earlier version / 旧版正常"
