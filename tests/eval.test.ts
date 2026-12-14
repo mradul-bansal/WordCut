@@ -127,9 +127,14 @@ test('declining misleading rows preserves the exact tokens, one undo restores al
     const before = initial(c.tokens)
     const snapshot = structuredClone(c.tokens)
     const rows = roughItems(c.tokens, modelByLang[lang], { threshold: Infinity, fillers: [] })
-    assert.equal(rows.length, 5)
+    // Score all five mocked responses, but only present unquoted rows for review.
+    // Check the exact span that was suppressed rather than just a smaller count.
+    assert.equal(modelByLang[lang].length, 5)
+    const bounds = ({ start, end }: { start: number; end: number }) => [start, end]
+    const quote = lang === 'en' ? 34 : 26
+    assert.deepEqual(rows.map(bounds), modelByLang[lang].filter((r) => r.start !== quote).map(bounds))
     const keep = rows.filter((r) => c.keep.some((k) => r.start <= k.end && r.end >= k.start))
-    assert.equal(keep.length, 3)
+    assert.deepEqual(keep.map(bounds), [modelByLang[lang][0], modelByLang[lang][2]].map(bounds))
     const selected = selectRows(selectRows(new Set(), rows, true), keep, false)
     const accepted = rows.filter((r) => selected.has(r.id))
     assert.equal(accepted.length, 2)

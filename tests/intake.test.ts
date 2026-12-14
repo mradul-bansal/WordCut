@@ -126,3 +126,25 @@ test('round-trip WordCut speaker labels without duplicating them or swallowing s
   assert.equal(voice.speaker, 'Ann')
   assert.equal(voice.text, '[John] hello')
 })
+
+test('wrapped subtitles reimport intact across scripts and leave web addresses and identifiers whole', () => {
+  for (const text of [
+    '在那个路口向右转，经过两棵梧桐树就是这家店，然后继续沿着河边走。'.repeat(2),
+    '请打开最新版本的WordCut👩🏽‍💻，看看Cafe\u0301里的〈视频〉和 <A&B>。',
+    'https://example.com/abcdefghijklmnopqrstuvwxyz0123456789ABCDEF?alpha=123&beta=2',
+    'Hello ' + 'a'.repeat(73) + ' …a long ID.',
+    '资料处理 '.repeat(13).trim(),
+    'Clip review 中文 English ' + 'word '.repeat(19).trim(),
+    '🤝🏿👨‍👩‍👧‍👦'.repeat(24),
+  ]) {
+    const words = [{ speaker: '小林 & Ana', text, start: 0, end: 3 }]
+    const input = tokenize(words, 3)
+    for (const format of ['srt', 'vtt'] as const) {
+      const file = captions(input, buildPlan(input, 3), format)
+      const read = intake.parseCaptions(file, 3)
+      assert.deepEqual(read, words, file)
+      const again = tokenize(read, 3)
+      assert.equal(captions(again, buildPlan(again, 3), format), file)
+    }
+  }
+})

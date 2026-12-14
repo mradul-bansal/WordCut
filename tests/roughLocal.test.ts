@@ -243,3 +243,26 @@ test('keep quoted fillers and a repeated warning even if ASR splits the negation
     assert.deepEqual(localRetakes(timed(warning)), [], warning.join('|'))
   assert.equal(localRetakes(timed(['今天不能出发。', '我重说一遍，', '今天不能出门。'])).length, 1)
 })
+
+test('a complete quoted turn survives cleanup, apostrophes and unrelated speakers do not hide real fillers', () => {
+  for (const parts of [
+    ['他说', "'", '嗯', "'", '这个字。'],
+    ['他', '说', '“', '那个', '嗯', '然后', '”', '这句话'],
+    ['He', 'said', '“', 'please', 'um', 'open', 'it', '”', 'again.'],
+    ['He said «please', 'um', 'open it»', 'again.'],
+    ['He said 「', 'no', '『', 'uh', 'ok', '』', '」', 'again.'],
+  ])
+    checkFillers(timed(parts), [], fillerWords)
+  for (const parts of [
+    ["don't", 'um', 'John’s', 'here.'],
+    ["teachers'", 'um', 'class.'],
+    ['He', 'said', "'", 'keep', 'um', 'here', "'", 'um', 'today'],
+    ['He said “', 'um', 'unfinished.'],
+  ])
+    checkFillers(timed(parts), ['um'])
+  const dialogue = timed(['He said “', 'here', 'um', 'today', '”'])
+  for (const i of [1, 2, 3]) dialogue[i].speaker = 'B'
+  checkFillers(dialogue, ['um'])
+  const quote = timed(['Read', '“', 'We are here.', 'We are here.', '”', 'again.'])
+  assert.deepEqual(roughItems(quote, [{ start: 2, end: 2, reason: 'model' }]), [])
+})

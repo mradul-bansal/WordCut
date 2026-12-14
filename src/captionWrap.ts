@@ -63,3 +63,30 @@ export function linesForCaption(text: string, width: number, measure: (s: string
   }
   return result
 }
+
+// File line breaks are part of the interchange format. Preserve a space
+// between Latin words and concatenate adjacent CJK clusters on reimport.
+const endsWide = new RegExp(wide.source + '[\\p{M}\\p{Emoji_Modifier}]*$', 'u')
+const beginsWide = new RegExp('^' + wide.source, 'u')
+export function captionSeparator(left: string, right: string) {
+  return endsWide.test(left) && beginsWide.test(right) ? '' : ' '
+}
+
+/** Screen text may hard-wrap at a grapheme. Do not hard-wrap a URL or long
+ * identifier in a file when the reader would infer an extra space. */
+export function wrapSubtitle(text: string) {
+  const lines = linesForCaption(text, 42, captionColumns)
+  let result = lines[0] ?? ''
+  let cursor = result.length
+  for (let i = 1; i < lines.length; i++) {
+    const hadSpace = text[cursor] === ' '
+    const inferred = captionSeparator(lines[i - 1], lines[i])
+    if (hadSpace) {
+      result += (inferred ? '' : ' ') + '\n'
+      cursor++
+    } else if (!inferred) result += '\n'
+    result += lines[i]
+    cursor += lines[i].length
+  }
+  return result
+}

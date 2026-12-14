@@ -1,4 +1,4 @@
-import { captionColumns, linesForCaption } from './captionWrap'
+import { captionColumns, wrapSubtitle } from './captionWrap'
 import { splitPlan } from './sequence'
 import { editedAt, needsSpace, type Plan, type Token } from './edl'
 import { tr } from './i18n'
@@ -98,12 +98,7 @@ export function captions(tokens: Token[], plan: Plan, format: Subtitle): string 
   const blocks = rows.map((cue, i) => {
     const when = timestamp(cue.start, format) + ' --> ' + timestamp(cue.end, format)
     const body = (cue.speaker ? '[' + cue.speaker + '] ' : '') + cue.text
-    return (
-      (format === 'srt' ? String(i + 1) + '\n' : '') +
-      when +
-      '\n' +
-      escapeText(linesForCaption(body, 42, captionColumns).join('\n'))
-    )
+    return (format === 'srt' ? String(i + 1) + '\n' : '') + when + '\n' + escapeText(wrapSubtitle(body))
   })
   return (format === 'vtt' ? 'WEBVTT\n\n' : '') + blocks.join('\n\n') + '\n\n'
 }

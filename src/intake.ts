@@ -1,3 +1,4 @@
+import { captionSeparator } from './captionWrap'
 import type { Word, Token } from './edl'
 import type { AudioSource } from './source'
 import { tr } from './i18n'
@@ -43,7 +44,10 @@ export function parseCaptions(input: string, duration: number): Word[] {
     if (!timing) return bad()
     const start = clock(timing[1]),
       end = clock(timing[2])
-    const raw = lines.join(' ').trim()
+    const raw = lines
+      .map((line, i) => (i ? captionSeparator(lines[i - 1], line) + line : line))
+      .join('')
+      .trim()
     const voice = /^<v(?:\.[^\s>]*)?\s+([^>]+)>/i.exec(raw)?.[1]?.trim()
     const text = raw
       .replace(/<[^>]*>/g, '')

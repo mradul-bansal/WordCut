@@ -28,14 +28,51 @@ const resetZh =
 const emphasis = /[!?！？]/u
 const negation = /^(?:[不勿未没沒别別無无非莫甭禁唔]|no|not|never|neither|nor|cannot|\p{L}+n't)$/u
 
-// Quotation marks may share the word's timestamp or be tokens of their own.
-// A quoted example such as “嗯” is speech about a word, not a hesitation.
-function quoted(tokens: readonly Token[], start: number, end: number) {
-  return (
-    /["“‘「『«]$/u.test(tokens[start - 1]?.text ?? '') ||
-    /^["”’」』»]/u.test(tokens[end + 1]?.text ?? '') ||
-    tokens.slice(start, end + 1).some((t) => /["“”「」『』«»]|^['‘]|['’]$/u.test(t.text))
-  )
+// Match complete quotations once per speaker turn. A difference array keeps
+// nested pairs linear; an unmatched opener never masks the rest of a recording.
+const closingQuotes: Record<string, string> = {
+  '“': '”',
+  '‘': '’',
+  '「': '」',
+  '『': '』',
+  '«': '»',
+  '"': '"',
+  "'": "'",
+}
+export function quotationMask(tokens: readonly Token[]) {
+  const ranges = new Int32Array(tokens.length + 1)
+  const open = new Map<string, number[]>()
+  const mask = new Uint8Array(tokens.length)
+  for (const [i, t] of tokens.entries()) {
+    if (t.breakBefore || t.mediaOnly || t.speaker !== tokens[i - 1]?.speaker) open.clear()
+    if (t.mediaOnly || t.kind !== 'word' || !/[“”‘’「」『』«»"']/u.test(t.text)) continue
+    for (const match of t.text.matchAll(/[“”‘’「」『』«»"']/gu)) {
+      const mark = match[0]
+      const pos = match.index!
+      // Apostrophes inside a word are not delimiters.
+      const apostrophe = mark === "'" || mark === '’'
+      const left = apostrophe && /[\p{L}\p{M}\p{N}]$/u.test(t.text.slice(0, pos))
+      if (left && /^[\p{L}\p{M}\p{N}]/u.test(t.text.slice(pos + 1))) continue
+      const stack = open.get(mark)
+      if (stack?.length) {
+        const start = stack.pop()!
+        ranges[start]++
+        ranges[i + 1]--
+      } else if (closingQuotes[mark] && !left) {
+        const key = closingQuotes[mark]
+        const starts = open.get(key) ?? []
+        starts.push(i)
+        open.set(key, starts)
+      }
+      if (!left) mask[i] = 1
+    }
+  }
+  let depth = 0
+  for (let i = 0; i < mask.length; i++) {
+    depth += ranges[i]
+    if (depth) mask[i] = 1
+  }
+  return mask
 }
 const sentenceEnd = /[。.…]["'”’）)]?$/u
 const han = /\p{Script=Han}/u
@@ -52,7 +89,7 @@ function units(text: string) {
   )
 }
 
-function repeatedPhrases(tokens: readonly Token[]): Suggestion[] {
+function repeatedPhrases(tokens: readonly Token[], quoted: Uint8Array): Suggestion[] {
   const found: Suggestion[] = []
   const keys: string[] = []
   const owners: number[] = []
@@ -86,7 +123,7 @@ function repeatedPhrases(tokens: readonly Token[]): Suggestion[] {
           if (otherEnd === owners[next + n]) continue
           // Repeating a prohibition or quote can be intentional emphasis.
           // Explicit restart cues are evaluated separately below.
-          if (prefix.some((k) => negation.test(k)) || quoted(tokens, start, otherEnd)) continue
+          if (prefix.some((k) => negation.test(k))) continue
           if (
             owners[next + n] === otherEnd + 1 &&
             !sentenceEnd.test(tokens[otherEnd].text) &&
@@ -123,7 +160,7 @@ function repeatedPhrases(tokens: readonly Token[]): Suggestion[] {
   }
   tokens.forEach((t, i) => {
     if (t.breakBefore || t.speaker !== tokens[i - 1]?.speaker) scan()
-    if (t.mediaOnly || t.deleted || t.protected || t.keep !== undefined || t.text.length > 128)
+    if (quoted[i] || t.mediaOnly || t.deleted || t.protected || t.keep !== undefined || t.text.length > 128)
       return scan()
     if (t.kind === 'pause') {
       if (t.end - t.start > 2) scan()
@@ -157,7 +194,12 @@ function nearbyWord(tokens: readonly Token[], index: number, step: -1 | 1) {
 }
 
 /** Quick edits and Rough Cut share the same reply and negation safeguards. */
-export function selectedFiller(tokens: readonly Token[], i: number, enabled: Set<string>) {
+export function selectedFiller(
+  tokens: readonly Token[],
+  i: number,
+  enabled: Set<string>,
+  quoted?: Uint8Array,
+) {
   const t = tokens[i]
   const key = fillerKey(t)
   if (
@@ -167,7 +209,7 @@ export function selectedFiller(tokens: readonly Token[], i: number, enabled: Set
     t.protected ||
     t.kind !== 'word' ||
     t.end - t.start > 2.5 ||
-    quoted(tokens, i, i) ||
+    (quoted ?? quotationMask(tokens))[i] ||
     t.text.toLowerCase().replace(/^\p{P}+|\p{P}+$/gu, '') !== key
   )
     return false
@@ -224,6 +266,7 @@ export function roughItems(
 ): RoughItem[] {
   const items: RoughItem[] = []
   const claimed = new Uint8Array(tokens.length)
+  const quoted = quotationMask(tokens)
   let remaining = tokens.reduce(
     (n, t) =>
       n + Number(t.kind === 'word' && !t.deleted && !t.protected && !t.mediaOnly && speech.test(t.text)),
@@ -243,7 +286,7 @@ export function roughItems(
 
   // A broad discarded take accounts for any filler or shorter cue inside it.
   // Review, selection counts, preview and apply all use these disjoint ranges.
-  const candidates = [...suggestions.filter((s) => !s.local), ...repeatedPhrases(tokens)]
+  const candidates = [...suggestions.filter((s) => !s.local), ...repeatedPhrases(tokens, quoted)]
   candidates.sort((a, b) => a.start - b.start || b.end - a.end)
   for (const { start, end, reason } of candidates) {
     if (
@@ -261,6 +304,7 @@ export function roughItems(
       range.some(
         (t, i) =>
           claimed[start + i] ||
+          quoted[start + i] ||
           t.mediaOnly ||
           (i > 0 && t.breakBefore) ||
           t.deleted ||
@@ -294,7 +338,7 @@ export function roughItems(
           reviewFirst,
         )
       }
-    } else if (remaining > 1 && selectedFiller(tokens, i, enabled)) {
+    } else if (remaining > 1 && selectedFiller(tokens, i, enabled, quoted)) {
       add('filler', i, i, tr('匹配已勾选的语气词。', 'Matches a selected filler word.'))
       remaining--
     }
