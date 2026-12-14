@@ -40,7 +40,7 @@ The first pass runs locally. It looks for consecutive repeats and restart cues l
 | [Illustrated interview · 30.00 → 22.37 s](https://zzgtylor.github.io/WordCut/examples/) | Compare two MP4s with synthetic dialogue. FFmpeg rebuilt the picture from the manual WordCut timeline. [559 frames checked](./docs/case-study.md) |
 | [Long WAV benchmarks](./docs/benchmarks.md) | 1, 3 and 8 hours of generated PCM processed on disk in Node. Includes scripts and memory measurements. |
 
-The [roadmap](./ROADMAP.md) tracks remaining checks for live transcription, long browser sessions, desktop relinking, false positives and listening quality.
+Run the [bilingual retake evaluation](./docs/evaluate-retakes.md) with `npm run eval:rough` to see exact matches, false positives and misses. The [roadmap](./ROADMAP.md) tracks remaining checks for live transcription, long browser sessions, desktop relinking, false positives and listening quality.
 
 ## Make your first cut
 
@@ -69,7 +69,7 @@ The default **On device** mode runs multilingual Whisper Base. Tiny is faster an
 ### Other ways to import
 
 - **Gemini** uses a [Google AI Studio key](https://aistudio.google.com/apikey) and [Gemini Transcribe 1](https://aistudio.google.com/docs/transcribe). Confirm the upload to send audio to Google. WordCut extracts a video’s audio locally. This path accepts up to eight hours and requests speaker identification for recordings up to 15 minutes.
-- **Project / JSON** accepts original media with a matching `.wordcut.json` backup, a time-ordered array of words, or SRT / WebVTT captions. Subtitles start as whole cues. Try the [English word array](./src/demo-en.json) with [its MP3](./public/demo-en.mp3). Word timings are seconds in the original recording. This path skips model downloads.
+- **Project / JSON** accepts original media with a matching `.wordcut.json` backup, a time-ordered array of words, or SRT / WebVTT captions. Subtitles start as whole cues. Try the [English word array](./src/demo-en.json) with [its MP3](./public/demo-en.mp3). Word timings are seconds in the original recording. This path skips model downloads. See the [bilingual word-level JSON guide](./docs/import-word-json.md) for a full walkthrough, including seconds versus milliseconds and the difference from a saved project.
 
 ```json
 [
@@ -198,6 +198,8 @@ Can you test a short timeline in your video editor, or share a case where a fill
 本地转写初始使用一位说话人，可在「说话人 → 自动区分」中按音色分组并逐段试听。该功能仍在试验中。自动转写有时会输出繁体字或把几个汉字合成一个词。选择「中文 · 简体」会将本地识别结果转为简体。识别失败时不会自动改用 Gemini。已有逐词 JSON 或 SRT、VTT 字幕时，可和原片一起导入，跳过模型下载。字幕默认按整句剪辑，选中一句可局部重新转写。也可以选择 Gemini，输入自己的密钥并确认上传音轨。该模式支持最长 8 小时的素材，仅对不超过 15 分钟的录音请求说话人识别。
 
 ### 一键智能粗剪
+
+[逐词 JSON 导入教程](./docs/import-word-json.md#中文) · [离线评估重录建议](./docs/evaluate-retakes.md#中文)
 
 打开英文示例，点击右上方的 **AI Rough Cut · 一键智能粗剪**。小屏幕请先打开「快捷剪辑」。首轮在本机查找重复表达、已勾选的语气词和长停顿，使用当前停顿阈值和保留时长。粗剪默认不勾选超过 5 秒或识别时间有冲突的停顿，建议先试听是否有音乐或漏识别的人声。可以切换剪前、剪后，检查每处修改，取消部分建议后再应用。整批修改只需一次撤销。已配置密钥时，可另选「用 Gemini 补查重录」，此时才会发送保留文字与编号，调用可能产生费用。
 
