@@ -1,0 +1,40 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
+import { Client } from '@modelcontextprotocol/client'
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
+import { plan, exportEdit } from '../build/wordcut/index.js'
+import job from '../examples/two-takes.json' with { type: 'json' }
+
+test(
+  'MCP stdio handshake, discovery, review and export agree with the installed SDK',
+  { timeout: 20000 },
+  async (t) => {
+    const client = new Client({ name: 'wordcut-test', version: '1.0.0' })
+    const transport = new StdioClientTransport({
+      command: process.execPath,
+      args: [resolve('build/wordcut/mcp.js')],
+      stderr: 'pipe',
+    })
+    t.after(() => client.close())
+    await client.connect(transport)
+    const { tools } = await client.listTools()
+    assert.deepEqual(tools.map((t) => t.name).sort(), ['wordcut_export', 'wordcut_plan', 'wordcut_suggest'])
+    for (const tool of tools) {
+      assert.ok(tool.inputSchema.properties.job)
+      assert.ok(tool.annotations.readOnlyHint)
+    }
+    const call = (name, args) => client.callTool({ name, arguments: args })
+    const checked = await call('wordcut_plan', { job })
+    assert.ok(!checked.isError, JSON.stringify(checked.content).slice(0, 200))
+    assert.deepEqual(JSON.parse(checked.content[0].text), plan(job))
+    const suggestions = await call('wordcut_suggest', { job: { ...job, edits: [] } })
+    assert.deepEqual(JSON.parse(suggestions.content[0].text), plan({ ...job, edits: [] }).suggestions)
+    const exported = await call('wordcut_export', { job, format: 'vtt' })
+    assert.equal(exported.content[0].text, exportEdit(job, 'vtt'))
+    const bad = await call('wordcut_plan', { job: { ...job, edits: [{ op: 'cut', indices: [100] }] } })
+    assert.equal(bad.isError, true)
+    assert.match(bad.content[0].text, /index/)
+    assert.equal((await call('wordcut_export', { job, format: 'txt' })).content[0].text, plan(job).text)
+  },
+)

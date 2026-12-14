@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wordcut-studio"
+dynamic = ["version"]
+description = "Python bindings for WordCut's local transcript editing engine. Requires Node.js 22.12+."
+readme = "README.md"
+requires-python = ">=3.9"
+license = {file = "LICENSE"}
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/zzgtylor/WordCut"
+
+[tool.setuptools]
+packages = ["wordcut"]
+
+[tool.setuptools.dynamic]
+version = {file = "VERSION"}
+
+[tool.setuptools.package-data]
+wordcut = ["engine.mjs", "ZOD-LICENSE.txt", "py.typed"]

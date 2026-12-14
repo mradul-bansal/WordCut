@@ -48,7 +48,8 @@ await build({
 })
 // All Node entry points use the same library as importers of the package.
 await build({
-  entryPoints: { cli: 'tools/cli.ts' },
+  entryPoints: { cli: 'tools/cli.ts', mcp: 'tools/mcp.ts' },
+  external: ['zod', '@modelcontextprotocol/server', '@modelcontextprotocol/server/stdio'],
   outdir: dist,
   format: 'esm',
   bundle: true,
@@ -64,6 +65,7 @@ await build({
   ],
 })
 await chmod(dist + '/cli.js', 0o755)
+await chmod(dist + '/mcp.js', 0o755)
 const types = await rollup({
   input: 'src/sdk.ts',
   plugins: [dts({ tsconfig: './tsconfig.json' })],
@@ -84,7 +86,7 @@ await writeJson(dist + '/package.json', {
   sideEffects: false,
   exports: { '.': { types: './index.d.ts', import: './index.js' }, './*.schema.json': './*.schema.json' },
   types: './index.d.ts',
-  bin: { wordcut: './cli.js' },
-  dependencies: { zod: deps.zod },
+  bin: { wordcut: './cli.js', 'wordcut-mcp': './mcp.js' },
+  dependencies: { zod: deps.zod, '@modelcontextprotocol/server': deps['@modelcontextprotocol/server'] },
 })
 console.log('Built WordCut ' + version + ' in ' + dist)

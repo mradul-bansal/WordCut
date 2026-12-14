@@ -1,0 +1,68 @@
+#!/usr/bin/env node
+import { McpServer } from '@modelcontextprotocol/server'
+import { serveStdio } from '@modelcontextprotocol/server/stdio'
+import { z } from 'zod'
+import { plan, exportEdit } from '../src/sdk'
+import { jobSchema, formats } from '../src/job'
+import pkg from '../package.json'
+
+// Only in-memory transformations. Deliberately no media paths, file API,
+// process execution, network listener or credentials in this server.
+const annotations = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+}
+const inputSchema = z.strictObject({ job: jobSchema })
+function respond(run: () => string) {
+  try {
+    return { content: [{ type: 'text' as const, text: run() }] }
+  } catch (error) {
+    return {
+      isError: true,
+      content: [
+        { type: 'text' as const, text: error instanceof Error ? error.message : 'Invalid WordCut request' },
+      ],
+    }
+  }
+}
+
+serveStdio(() => {
+  const server = new McpServer({ name: 'wordcut', version: pkg.version }, { capabilities: { tools: {} } })
+  server.registerTool(
+    'wordcut_plan',
+    {
+      description:
+        'Check a WordCut job and return edited clips, speakers, cues and tokens. Indices include pauses. Output contains deleted text.',
+      annotations,
+      inputSchema,
+    },
+    ({ job }) => respond(() => JSON.stringify(plan(job))),
+  )
+  server.registerTool(
+    'wordcut_suggest',
+    {
+      description:
+        'Suggest retakes, fillers and pauses in timed words. Returns proposed token ranges for human review. Does not apply them.',
+      annotations,
+      inputSchema,
+    },
+    ({ job }) => respond(() => JSON.stringify(plan(job).suggestions)),
+  )
+  server.registerTool(
+    'wordcut_export',
+    {
+      description:
+        'Return text, subtitles, timeline XML or a project backup. Plan and EDL contain deleted words. EDL requires original SHA-256 values.',
+      annotations,
+      inputSchema: z.strictObject({
+        job: jobSchema,
+        format: z.enum(formats),
+        fps: z.number().positive().optional(),
+      }),
+    },
+    ({ job, format, fps }) => respond(() => exportEdit(job, format, { fps })),
+  )
+  return server
+})

@@ -6,6 +6,7 @@
   "private": true,
   "scripts": {
     "dev": "vite",
+    "build:python": "node scripts/build-python.mjs",
     "build:tools": "node --import tsx scripts/build-tools.mjs",
     "test:tools": "node --test tools/*.test.mjs",
     "schemas": "node --import tsx scripts/build-tools.mjs --write-schemas",
