@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { detectRetakes, type Suggestion } from '../src/ai'
 import { evalCases, measure } from '../src/eval'
 import { edit, initial } from '../src/edl'
+import { roughAction, roughItems, selectRows, localRetakes } from '../src/rough'
 
 const fakeKey = 'mocked-key-only'
 const noop = () => {}
@@ -30,7 +31,7 @@ function mockGemini(t: TestContext, answer: (sent: [number, string][]) => unknow
 // emphatic repetition and quoted-speech keep spans. No real network is used.
 const modelEn: Suggestion[] = [
   { start: 5, end: 9, reason: 'repeated question, cut it' },
-  { start: 16, end: 20, reason: 'false start' },
+  { start: 10, end: 20, reason: 'false start' },
   { start: 29, end: 30, reason: 'repetition' },
   { start: 34, end: 34, reason: 'quote' },
   { start: 38, end: 38, reason: 'stutter' },
@@ -45,11 +46,11 @@ const modelZh: Suggestion[] = [
 
 const modelByLang: Record<'en' | 'zh', Suggestion[]> = { en: modelEn, zh: modelZh }
 
-test('demo preset proposals match the labeled cut spans with no false positives', () => {
+test('reference labels round-trip through the scorer', () => {
   for (const lang of ['en', 'zh'] as const) {
     const c = evalCases[lang]
-    const demo = c.cut.map((s) => ({ start: s.start, end: s.end, reason: 'demo preset' }))
-    const report = measure('demo', lang, demo)
+    const demo = c.cut.map((s) => ({ start: s.start, end: s.end, reason: 'reference' }))
+    const report = measure('reference', lang, demo)
     assert.equal(report.proposals, c.cut.length)
     assert.equal(report.correct, c.cut.length)
     assert.equal(report.falsePositives, 0)
@@ -57,12 +58,12 @@ test('demo preset proposals match the labeled cut spans with no false positives'
   }
 })
 
-test('model proposals are reported by language and source, flagging emphasis/echo/quote false positives', async (t: TestContext) => {
+test('mocked model proposals are reported by language and source, flagging emphasis/echo/quote false positives', async (t: TestContext) => {
   for (const lang of ['en', 'zh'] as const) {
     const c = evalCases[lang]
     mockGemini(t, () => ({ suggestions: modelByLang[lang] }))
     const proposals = await detectRetakes(c.tokens, fakeKey, signal(), noop)
-    const report = measure('model', lang, proposals)
+    const report = measure('mock-gemini', lang, proposals)
     assert.equal(report.proposals, 5)
     assert.equal(report.correct, 2)
     assert.equal(report.falsePositives, 3)
@@ -70,43 +71,77 @@ test('model proposals are reported by language and source, flagging emphasis/ech
   }
 })
 
-test('demo presets and live model results are never combined', () => {
+test('reference labels and a mocked response are reported separately', () => {
   const c = evalCases.en
-  const demo = measure('demo', 'en', c.cut.map((s) => ({ start: s.start, end: s.end })))
-  const model = measure('model', 'en', modelEn)
+  const demo = measure(
+    'reference',
+    'en',
+    c.cut.map((s) => ({ start: s.start, end: s.end })),
+  )
+  const model = measure('mock-gemini', 'en', modelEn)
   assert.notEqual(demo.source, model.source)
   assert.equal(demo.falsePositives, 0)
   assert.equal(model.falsePositives, 3)
 })
 
-test('cutting retakes keeps emphasis, echoes and quotes untouched (rejected false positives)', () => {
+test('exact labels count once and partial matches, overcuts and duplicates never score', () => {
   for (const lang of ['en', 'zh'] as const) {
-    const c = evalCases[lang]
-    const before = initial(c.tokens)
-    const allCut = c.cut.flatMap((s) =>
-      Array.from({ length: s.end - s.start + 1 }, (_, i) => s.start + i)
-    )
-    const after = edit(before, { type: 'toggle', indices: allCut })
-    for (const i of allCut) assert.ok(after.tokens[i].deleted, `${lang} cut index ${i}`)
-    for (const k of c.keep) {
-      for (let i = k.start; i <= k.end; i++) {
-        assert.ok(!after.tokens[i].deleted, `${lang} keep index ${i} must stay`)
-      }
-    }
-    assert.deepEqual(c.tokens, before.tokens)
+    const [target] = evalCases[lang].cut
+    const { start, end } = target
+    const report = measure('boundary', lang, [
+      { start, end: end - 1 },
+      { start, end: end + 1 },
+      target,
+      target,
+      { start, end: start - 1 },
+    ])
+    assert.deepEqual(report, {
+      source: 'boundary',
+      lang,
+      proposals: 5,
+      correct: 1,
+      falsePositives: 4,
+      missed: 1,
+    })
   }
 })
 
-test('one undo restores all applied cut edits', () => {
+test('real local detector reports misses by language with no false positives on this corpus', () => {
+  for (const lang of ['en', 'zh'] as const) {
+    const c = evalCases[lang]
+    const proposals = localRetakes(c.tokens)
+    const report = measure('local', lang, proposals)
+    assert.equal(report.falsePositives, 0)
+    assert.equal(report.correct, lang === 'en' ? 1 : 0)
+    assert.equal(report.missed, c.cut.length - report.correct)
+    assert.deepEqual(
+      c.keep.filter((k) => proposals.some((p) => p.start <= k.end && k.start <= p.end)),
+      [],
+    )
+  }
+})
+
+test('declining misleading rows preserves the exact tokens, one undo restores all accepted rows', () => {
   for (const lang of ['en', 'zh'] as const) {
     const c = evalCases[lang]
     const before = initial(c.tokens)
-    const allCut = c.cut.flatMap((s) =>
-      Array.from({ length: s.end - s.start + 1 }, (_, i) => s.start + i)
-    )
-    const applied = edit(before, { type: 'toggle', indices: allCut })
-    assert.ok(allCut.some((i) => applied.tokens[i].deleted))
-    const restored = edit(applied, { type: 'undo' })
-    assert.deepEqual(restored.tokens, before.tokens)
+    const snapshot = structuredClone(c.tokens)
+    const rows = roughItems(c.tokens, modelByLang[lang], { threshold: Infinity, fillers: [] })
+    assert.equal(rows.length, 5)
+    const keep = rows.filter((r) => c.keep.some((k) => r.start <= k.end && r.end >= k.start))
+    assert.equal(keep.length, 3)
+    const selected = selectRows(selectRows(new Set(), rows, true), keep, false)
+    const accepted = rows.filter((r) => selected.has(r.id))
+    assert.equal(accepted.length, 2)
+    const after = edit(before, roughAction(accepted))
+    assert.equal(after.undo.length, 1)
+    snapshot.forEach((token, i) => {
+      if (c.cut.some((r) => i >= r.start && i <= r.end)) assert.ok(after.tokens[i].deleted, lang + ' ' + i)
+      else assert.deepEqual(after.tokens[i], token)
+    })
+    assert.deepEqual(before.tokens, snapshot)
+    const restored = edit(after, { type: 'undo' })
+    assert.deepEqual(restored.tokens, snapshot)
+    assert.deepEqual(edit(restored, { type: 'redo' }).tokens, after.tokens)
   }
 })

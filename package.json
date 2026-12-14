@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "eval:rough": "node --import tsx scripts/eval-rough.ts",
     "test": "node --import tsx --test tests/*.test.ts",
     "preview": "vite preview",
     "format": "prettier --write src tests vite.config.ts",

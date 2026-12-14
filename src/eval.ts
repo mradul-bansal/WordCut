@@ -42,7 +42,7 @@ export const evalCases: Record<'en' | 'zh', EvalCase> = {
       { start: 34, end: 34, label: 'quoted speech' },
     ],
     cut: [
-      { start: 16, end: 20, label: 'genuine restart / false start' },
+      { start: 10, end: 20, label: 'discarded first take and explicit restart' },
       { start: 38, end: 38, label: 'stutter' },
     ],
   },
@@ -51,6 +51,7 @@ export const evalCases: Record<'en' | 'zh', EvalCase> = {
     tokens: zh,
     keep: [
       { start: 3, end: 5, label: '下一位说话人重复提问' },
+      { start: 6, end: 12, label: '保留日期，后一句没有重复这个事实' },
       { start: 22, end: 23, label: '强调性重复' },
       { start: 26, end: 26, label: '引用的说话' },
     ],
@@ -76,27 +77,20 @@ export function measure(
   proposals: readonly { start: number; end: number }[],
 ): Report {
   const c = evalCases[lang]
-  let correct = 0
-  let falsePositives = 0
+  // One exact match per reference. A proposal that also removes an
+  // adjacent word can change meaning even if that word has no keep label.
   const coveredCut = new Set<number>()
   for (const proposal of proposals) {
-    const hitsCut = c.cut.some((s) => overlaps(s, proposal))
-    const hitsKeep = c.keep.some((s) => overlaps(s, proposal))
-    if (hitsCut && !hitsKeep) {
-      correct += 1
-      c.cut.forEach((s, i) => {
-        if (overlaps(s, proposal)) coveredCut.add(i)
-      })
-    } else {
-      falsePositives += 1
-    }
+    const i = c.cut.findIndex((s) => s.start === proposal.start && s.end === proposal.end)
+    if (i >= 0 && !c.keep.some((s) => overlaps(s, proposal))) coveredCut.add(i)
   }
+  const correct = coveredCut.size
   return {
     source,
     lang,
     proposals: proposals.length,
     correct,
-    falsePositives,
+    falsePositives: proposals.length - correct,
     missed: c.cut.length - coveredCut.size,
   }
 }
