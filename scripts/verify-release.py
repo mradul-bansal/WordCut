@@ -2,12 +2,14 @@
 
 import base64
 import csv
+import gzip
 import hashlib
 import io
 import json
 import sys
 import tarfile
 import zipfile
+import zlib
 from email.parser import BytesParser
 from pathlib import Path
 
@@ -48,6 +50,14 @@ def verify_npm(path: Path, version: str) -> None:
         "LICENSE", "README.md", "index.d.ts", "index.js", "cli.js", "mcp.js",
         "package.json", "job-v1.schema.json", "edl-v5.schema.json"
     )}
+    # Reading a tar member can leave the final gzip CRC and size unread.
+    # Validate the complete stream first, with bounded memory on both Python versions.
+    try:
+        with gzip.open(path, "rb") as stream:
+            while stream.read(64 * 1024):
+                pass
+    except (EOFError, OSError, zlib.error) as exc:
+        raise SystemExit("Invalid gzip stream") from exc
     with tarfile.open(path, "r:gz") as tar:
         entries = tar.getmembers()
         if (len(entries) != len(files) or set(tar.getnames()) != files

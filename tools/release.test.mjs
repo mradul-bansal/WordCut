@@ -100,6 +100,26 @@ with ZipFile(argv[1], 'w') as wheel:
     ),
   )
   assert.deepEqual(sums.trim().split('\n').sort(), expected.sort())
+  // A tar reader can stop at the last file before validating the gzip trailer.
+  const original = await readFile(join(stage, tar))
+  const damaged = join(dir, 'damaged.tgz')
+  for (const [kind, offset] of [
+    ['truncated', 0],
+    ['CRC', 8],
+    ['size', 4],
+  ]) {
+    const bytes = Buffer.from(original)
+    if (offset) bytes[bytes.length - offset] ^= 1
+    await writeFile(damaged, offset ? bytes : bytes.subarray(0, -8))
+    const broken = spawnSync(
+      process.env.PYTHON || 'python3',
+      [verifier, pkg.version, join(stage, wheel), damaged],
+      { cwd: dir, encoding: 'utf8' },
+    )
+    assert.notEqual(broken.status, 0, 'Accepted corrupt gzip ' + kind)
+    assert.match(broken.stderr, /Invalid gzip stream/)
+  }
+  assert.deepEqual(await readFile(join(stage, tar)), original)
   const retry = run()
   assert.notEqual(retry.status, 0)
   assert.match(retry.stderr, /already exists/)
