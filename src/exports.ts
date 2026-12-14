@@ -276,18 +276,19 @@ function fcpxml(m: Description) {
       d = m.rate.numerator
     return n % d === 0 ? String(n / d) + 's' : n + '/' + d + 's'
   }
+  // Final Cut validates the project color space separately from the camera's.
+  // Let it identify original media on import, even when the dimensions match.
   const formats = [
-    `    <format id="r1" frameDuration="${time(1)}" width="${m.width}" height="${m.height}" fieldOrder="progressive"/>`,
+    `    <format id="r1" frameDuration="${time(1)}" width="${m.width}" height="${m.height}" colorSpace="1-1-1 (Rec. 709)"/>`,
   ]
   if (m.used.some((i) => !m.assets[i].video))
     formats.push('    <format id="r3" name="FFFrameRateUndefined"/>')
   const files = m.used.map((i) => {
     const a = m.assets[i]
-    let format = a.video ? 'r1' : 'r3'
-    if (a.video && (a.video.width !== m.width || a.video.height !== m.height)) {
-      format = 'r' + (i * 2 + 5)
+    const format = a.video ? 'r' + (i * 2 + 5) : 'r3'
+    if (a.video) {
       formats.push(
-        `    <format id="${format}" frameDuration="${time(1)}" width="${a.video.width}" height="${a.video.height}" fieldOrder="progressive"/>`,
+        `    <format id="${format}" frameDuration="${time(1)}" width="${a.video.width}" height="${a.video.height}"/>`,
       )
     }
     return [

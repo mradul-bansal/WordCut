@@ -212,3 +212,14 @@ test('a long run of punctuation still makes progress in a narrow viewport', () =
   assert.equal(lines.join(''), source)
   assert.ok(lines.every((line) => line.length <= 7))
 })
+
+test('FCPXML declares the SDR project independently of the original camera color space', () => {
+  const doc = timelineXml(source, plan, 'fcpxml')
+  assert.match(doc, /<format id="r1"[^>]*colorSpace="1-1-1 \(Rec\. 709\)"/)
+  const ref = doc.match(/<asset id="r2"[^>]*format="([^"]+)"/)?.[1]
+  assert.ok(ref && ref !== 'r1')
+  const camera = doc.split('\n').find((row) => row.includes('<format id="' + ref + '"'))
+  assert.ok(camera?.includes('width="1080" height="1920"'))
+  assert.ok(!camera?.includes('colorSpace'))
+  assert.doesNotMatch(doc, /colorSpaceOverride/)
+})
