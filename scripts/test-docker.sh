@@ -20,6 +20,9 @@ url="http://$(docker port "$server" 8080/tcp | head -1)"
 curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-connrefused "$url/health" | grep -Fx 'ok'
 curl -fsSI "$url/" | grep '200 OK'
 curl -fsS "$url/" | grep '<title>WordCut'
+curl -fsS "$url/listening.html" | grep 'Blind listening'
+curl -fsS "$url/voice/before.wav" -o "$temp/voice.wav"
+cmp "$temp/voice.wav" public/voice/before.wav
 curl -fsS "$url/demo-en.mp3" -o "$temp/demo.mp3"
 cmp "$temp/demo.mp3" public/demo-en.mp3
 curl -fsSI "$url/ort/ort-wasm-simd-threaded.jsep.wasm" | grep -i 'application/wasm'

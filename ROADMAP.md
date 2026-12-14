@@ -1,56 +1,33 @@
 # WordCut roadmap · 公开路线图
 
-[Try WordCut](https://zzgtylor.github.io/WordCut/) · [Open issues](https://github.com/zzgtylor/WordCut/issues) · [First contributions](https://github.com/zzgtylor/WordCut/labels/good%20first%20issue) · [Help wanted](https://github.com/zzgtylor/WordCut/labels/help%20wanted)
+[Try WordCut](https://zzgtylor.github.io/WordCut/) · [Issues](https://github.com/zzgtylor/WordCut/issues) · [Discussions](https://github.com/zzgtylor/WordCut/discussions) · [How to contribute](./CONTRIBUTING.md)
 
-## [Studio preview · document editing](./docs/studio-preview.md)
+## Shipped in the 0.5 series
 
-The Studio preview adds local CPU mode, audible-gap checks, selective transcription, looped fine trimming, waveform cuts, original stereo rendering for long files, a media clipboard, paragraph reordering, speaker grouping, subtitle import, glossary corrections, styled MP4 subtitles, highlights and multi-source editing. Try the preview with a copy of a real project. Check cut boundaries, speaker labels, reconnecting files and the final rendered result before wider release.
+[Studio](./docs/studio-preview.md) adds multi-source editing, local speech repair, waveform selection, looped trim and stereo export. The [developer toolkit](./docs/developers.md) exposes the same edit decisions through code. The [changelog](./CHANGELOG.md) lists changes and known limits.
 
-## [Version 0.4.2 — Reliability Update](./docs/v0.4.2.md)
+- [Meaningful Mandarin words](https://github.com/zzgtylor/WordCut/issues/5) and [mixed-language captions](https://github.com/zzgtylor/WordCut/issues/7) have regression coverage.
+- The [English and Chinese JSON walkthrough](./docs/import-word-json.md) resolves [#6](https://github.com/zzgtylor/WordCut/issues/6). The [retake evaluation](./docs/evaluate-retakes.md) resolves [#8](https://github.com/zzgtylor/WordCut/issues/8) with two synthetic conversations. We still need more independent speech examples.
 
-- Protect short answers, negations, shared speech and uncertain gaps. Preserve audio outside picture boundaries and recover compatible drafts after decoder changes.
-- New imports default to Whisper Base. Correct a word without moving its timestamps. [Compare the two local models on the same recording](./docs/v0.4.2.md#evidence-and-limits).
+## Next checks
 
-## [Version 0.4.1](./docs/v0.4.1.md)
+We prioritize loss of edits, incorrect timing, missing words and failed recovery. The open questions below guide the next fixes. Each report should identify the tested release, system, input type, steps and observed result.
 
-- MP3 frame indexing, protected recovery of missing tails, clean clipboard text, individual review of gaps over five seconds and safeguards for unsaved work.
-- Model transfer progress, background verification during preview, resumable local jobs, Whisper Base and simplified Chinese, synchronized picture preview, and MP4 codec and size checks.
-
-## Available in 0.4
-
-- **[Local transcription](./README.md#local-transcription)** runs Whisper Tiny or Base on the device. Start with the first minute and continue without losing edits. Until then, the rest of the recording stays locked and intact.
-- **[AI Rough Cut](./README.md#try-ai-rough-cut)** can open as soon as transcription finishes. Review repeats, fillers and long pauses, listen to each join and undo the batch in one step. Checking for retakes with Gemini is optional.
-- **[Direct MP4 export](./README.md#export-a-finished-mp4)** renders H.264 video and AAC audio in compatible browsers. XML handoff is still available.
-- **Reproducible edits.** [Listen to a human reader](https://zzgtylor.github.io/WordCut/voice/) and [watch a cut rebuilt from XML](https://zzgtylor.github.io/WordCut/examples/). Both include downloadable inputs, outputs and edit information.
-- **Large-file checks.** [One-, three- and eight-hour WAV runs](./docs/benchmarks.md) cover disk-backed decoding, hashing, seeking, project replay and streaming output in Node. The inputs are generated tones with scripted timings.
-
-## Next · establish reliability
-
-For each result, report the tested version, source, steps and observed limits. Two checks matter especially for this release.
-
-1. **Local recognition.** Try the same short English and Mandarin recording on WebGPU and WebAssembly. Compare first-run and cached startup times, names, word boundaries and the join at 60 seconds after resuming.
-2. **Direct video export.** Compare a portrait phone clip and a constant-rate camera clip. Check rotation and sync at the first and last cuts. Record browser, OS, codec support and whether a large export saved to disk.
-
-| Question | Evidence so far | What would close the gap |
+| Question | Evidence so far | Smallest useful next result |
 | --- | --- | --- |
-| Does transcription reach the last word? | Response fixtures and a 120-second tail guard | [#1](https://github.com/zzgtylor/WordCut/issues/1) Live Gemini samples in English and Mandarin with independent end-time checks |
-| Can a creator finish a long session? | Three [disk-backed runs](./docs/benchmarks.md) | [#2](https://github.com/zzgtylor/WordCut/issues/2) Browser memory traces, last-minute seeks, draft recovery and export on compressed input |
-| Does a timeline survive relinking? | [559 decoded frames checked](./docs/case-study.md) after FFmpeg reconstruction | [#3](https://github.com/zzgtylor/WordCut/issues/3) Final Cut Pro, Resolve and Premiere import reports with first and last frame numbers |
-| Do the joins sound natural? | [One human speech cut](./docs/listening.md) and numerical overlap checks | [#4](https://github.com/zzgtylor/WordCut/issues/4) Blind comparisons of consonants, breaths and ambient sound |
-| Can Rough Cut distinguish repetition from emphasis? | [Local unit tests](./tests/rough.test.ts) and synthetic stress test | [#8](https://github.com/zzgtylor/WordCut/issues/8) Labeled human examples and false positives separated by detection method |
+| Does transcription keep what people say? | [Local recognition and tail checks](./e2e/local.spec.ts) and [cloud fixtures](./tests/gemini.test.ts) | Compare the last sentence of a consented recording with a local transcript. For optional live Gemini evidence, see [#1](https://github.com/zzgtylor/WordCut/issues/1). |
+| Can I recover a long edit? | [Chrome WAV and MP3 runs at 1, 3 and 8 hours](./docs/benchmarks.md) | [#2](https://github.com/zzgtylor/WordCut/issues/2) Add a Safari result or a reproducible storage limit. Start with one hour. |
+| Will picture and sound stay together? | [Synthetic VFR and rotation checks plus a native Final Cut Pro round trip](./docs/edit-safety.md) | [#3](https://github.com/zzgtylor/WordCut/issues/3) Test the generated FCP 7 XML in Premiere or a real phone clip. Report drift in frames. |
+| Can I hear the join? | [Randomized, level-matched playback](./docs/listening.md#blind-listening-with-matched-playback-levels) | [#4](https://github.com/zzgtylor/WordCut/issues/4) Report one blind comparison of preview, WAV or MP3, including a result where both sound the same. |
+| What should automatic editing leave alone? | [Retake labels](./docs/evaluate-retakes.md) and [protected phrases](./tests/roughLocal.test.ts) | Submit a minimal pair of invented sentences with a word to keep and a word to cut. Include timestamps and speakers. |
+| Can a developer adopt the editor without the UI? | [Example job](./examples/two-takes.json), [CLI](./tools/cli.test.mjs), [Python](./python/tests/test_wordcut.py) and [MCP](./tools/mcp.test.mjs) checks | Try a real integration and share a small, redacted example. Note where another tool interpreted time differently. |
 
-## Small contributions welcome now
+## Start here
 
-- [#5 · Filler words](https://github.com/zzgtylor/WordCut/issues/5) Protect meaningful uses of Chinese connectors with regression examples.
-- [#6 · Import guide](https://github.com/zzgtylor/WordCut/issues/6) Help a new user pair a local recording with word timings in English or Chinese.
-- [#7 · Captions](https://github.com/zzgtylor/WordCut/issues/7) Check line breaks around mixed scripts, emoji and punctuation.
-
-## Later · guided by those results
-
-Prioritize failures that lose edits or corrupt timing. Use the listening and relinking reports to refine trim controls, variable-frame-rate guidance and timeline adapters. No delivery dates are promised.
+Try [the blind listening page](https://zzgtylor.github.io/WordCut/listening.html) or pick a [good first issue](https://github.com/zzgtylor/WordCut/labels/good%20first%20issue). For larger ideas, describe the editing workflow in [Discussions](https://github.com/zzgtylor/WordCut/discussions). We use these results to choose changes. There is no fixed delivery date.
 
 ## 中文
 
-[工作室预览版](./docs/studio-preview.md#中文)新增 12 项文稿剪辑工具，支持波形选区与长录音立体声导出。可直接[打开字剪](https://zzgtylor.github.io/WordCut/)试用。验证重点包括未转写的人声、真实访谈中的说话人区分、多素材重排和成片同步。
+0.5 系列已开放开发者工具，加入多素材剪辑、草稿备份、中文语义保护和混排字幕换行。图像与声音已使用合成视频做时间校验，Final Cut Pro 已实测一条固定帧率时间线。真实手机变帧率、Premiere 导入、Safari 长录音和真人盲听仍需样本。
 
-0.4.2 增加重叠发言与识别冲突保护、逐词校正、音视频时长校验和草稿恢复。0.4.1 加强了 MP3 尾段、复制、长停顿和自动保存保护。默认在本机转写，可以先试剪一分钟，再继续转写并保留修改。转写后可直接检查粗剪建议，支持的浏览器还能导出 MP4。接下来重点验证本地转写准确率、续转边界、手机竖屏素材和导出后的音画同步，同时继续跟踪真实 Gemini 转写、长时间会话、剪辑软件回链、盲听和误删率。上表列出了已有证据与待验证的范围。想参与可以从第 5、6、7 项开始，欢迎中文反馈。请勿在公开讨论中提交密钥、私人录音或含删减内容的工程。
+想参与可以先做一轮[剪口盲听](https://zzgtylor.github.io/WordCut/listening.html)，或用虚构的中英文句子报告误剪。请说明版本、复现步骤、预期与实际效果。请勿公开密钥、私人录音或保留已删台词的草稿。

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: "Help and workflow questions / 使用答疑"
+    url: https://github.com/zzgtylor/WordCut/discussions
+    about: "Ask how to edit or integrate WordCut / 咨询剪辑及接入方法"
+  - name: "Report privately / 私密报告"
+    url: https://github.com/zzgtylor/WordCut/security/advisories/new
+    about: "Keep sensitive security details out of public issues / 安全问题请使用私密渠道"

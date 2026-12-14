@@ -1,0 +1,38 @@
+# Release checklist · 版本发布清单
+
+Only a repository maintainer publishes a stable release. Use a clean checkout of the exact commit being released. Record the results in the PR or release notes. No npm or PyPI credentials are required.
+
+## Before merge
+
+1. Update the project version in `package.json` and both version fields in `package-lock.json`. Run `npm run schemas` to refresh the versioned schema IDs. Update the [install examples](./developers.md), [README](../README.md) and [changelog](../CHANGELOG.md). Confirm old EDLs still open. Explain any migration and how to return to an older release.
+2. Follow the [test matrix](../CONTRIBUTING.md#choose-the-checks). Review all changes and third-party notices, including media rights. Record the OS, browser and input when reporting performance. List limits of native and listening checks.
+3. Get the latest revision through the build, package and container jobs. Wait for the merged commit's workflow to succeed, including Pages. Confirm the [public demo](https://zzgtylor.github.io/WordCut/) plays and the [listening page](https://zzgtylor.github.io/WordCut/listening.html) opens.
+
+## Review the actual files
+
+Prefer the `wordcut-packages` artifact of the successful main-branch **push** on the verified merge commit. Check that the head SHA equals the intended tag target. Download into an empty directory using the Actions UI or `gh run download "$RUN_ID" -n wordcut-packages -D "$OUT"`. Avoid mixing files across runs.
+
+For a local reconstruction use Node.js 24, FFmpeg, ffprobe, [the Python build requirements](../python/README.md) and a fresh output directory. Run from the repository root.
+
+```sh
+npm ci
+npm run build:tools
+npm run test:tools
+export SOURCE_DATE_EPOCH="$(git log -1 --pretty=%ct)"
+npm run build:python
+bash scripts/package-release.sh
+(cd build/distribution && shasum -a 256 -c SHA256SUMS)
+```
+
+The packaging script checks the current version and schemas, stages only the npm tarball, Python wheel, two schema files and example job, and adds SHA-256 checksums. It verifies the wheel metadata, internal SHA-256 records and file list. It compares the npm archive with the current build and rejects unexpected files. It refuses to replace `build/distribution`. Archive that directory separately before building again. Compare package contents as well as file names. Different build tools can change archive bytes.
+
+## Publish and verify
+
+- Install the staged tarball and wheel in fresh environments. Validate the example in both. Expect two clips and a three-second output. Verify tool discovery in an MCP client and run a synthetic media export. Inspect the license files. Confirm the distributions contain no credentials, media, local paths or drafts.
+- Verify the tag and release do not exist. Prepare a draft against the full checked commit SHA. Include the six staged files, supported runtimes, upgrade instructions, contributors, limitations and links to evidence. Check the draft before publishing. Never upload a whole local build directory.
+- Download the published assets into another empty directory. Verify `shasum -a 256 -c SHA256SUMS`, compare with the reviewed files, and repeat the clean install. Verify the tag, Pages, schema links and latest-release link. Link the release to the fixed issues.
+- If verification fails, follow [release recovery](../MAINTAINERS.md#release-and-recovery). Retain the failed version, add a public warning where appropriate, and release a tested correction with a new version. Never direct users to clear local browser data as a first recovery step.
+
+## 中文
+
+对照合并提交的完整 SHA 检查构建、浏览器、安装包、容器和网站部署。优先使用这次主分支运行生成的制品。正式发布前用干净环境安装，并核对示例输出为两段、共三秒。发布后重新下载六个附件，复核哈希值、安装、站点和标签。若出现严重回归，先保留原片和 JSON 备份，公告影响范围，再发布经过复测的修正版。

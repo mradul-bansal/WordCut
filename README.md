@@ -6,7 +6,7 @@
 
 **[Open WordCut ↗](https://zzgtylor.github.io/WordCut/)** · [Listen to a real voice](https://zzgtylor.github.io/WordCut/voice/) · [Watch before & after](https://zzgtylor.github.io/WordCut/examples/) · [中文说明](#中文说明)
 
-[Developer toolkit](./docs/developers.md) · [v0.4.2 — Reliability Update](./docs/v0.4.2.md) · [MP3 recovery](./docs/v0.4.1.md) · [Run locally](#run-locally) · [Compare editors](./docs/comparison.md) · [Test results](./docs/benchmarks.md) · [Roadmap](./ROADMAP.md) · [Contribute](./CONTRIBUTING.md)
+[Developer toolkit](./docs/developers.md) · [v0.5.0 changes](./CHANGELOG.md) · [Downloads](https://github.com/zzgtylor/WordCut/releases/latest) · [MP3 recovery](./docs/v0.4.1.md) · [Run locally](#run-locally) · [Compare editors](./docs/comparison.md) · [Test results](./docs/benchmarks.md) · [Roadmap](./ROADMAP.md) · [Contribute](./CONTRIBUTING.md)
 
 [![In 15 seconds, watch a false start disappear, three pauses shrink and the edited captions export to SRT.](./docs/wordcut-15s.gif)](https://zzgtylor.github.io/WordCut/)
 
@@ -106,7 +106,7 @@ To try the same edit with known timings, import [before.mp4](./public/examples/b
 
 For XML, check the detected frame rate and enter the original file’s absolute path or relink when prompted. Both formats reference the source and round cuts to frames. They assume a constant frame rate and zero starting timecode. Align the exported WAV at zero and mute the linked audio to reproduce the preview’s fades.
 
-XML schemas and timing are tested programmatically. Verify a short edit in your target application before committing to a long project. Direct XML import into CapCut or Jianying has not been verified.
+[Final Cut Pro 12.3 preserved all 270 frames](./docs/edit-safety.md#final-cut-pro-round-trip) in our synthetic 29.97 fps portrait project after relinking and rendering. FCP 7 XML timing is checked programmatically. Native Premiere and Resolve imports still need confirmation. Verify a short edit in your target application before committing to a long project. Direct XML import into CapCut or Jianying has not been verified.
 
 ## Storage and privacy
 
@@ -134,6 +134,8 @@ Open the URL printed by Vite. Both `npm run dev` and `npm run build` prepare the
 The **EN / 中文** switch remembers your preference. Click a speaker’s name to update every paragraph and caption for that speaker. Use **⌘ / Ctrl + Z** to undo, **⌘ / Ctrl + Shift + Z** to redo, **⌘ / Ctrl + F** to search and **?** for shortcuts. Selecting deleted words and pressing Backspace restores them.
 
 ## Automate an edit
+
+[Download the packages and schemas](https://github.com/zzgtylor/WordCut/releases/latest) or build them from source. The Python wrapper also needs Node.js 22.12 or newer. Media import and rendering use FFmpeg and ffprobe.
 
 Use the [JavaScript SDK, Python package, CLI or local MCP tools](./docs/developers.md) with the same transcript edits as Studio. Try the [four-second example](./examples/two-takes.json) after `npm ci`. No media download or key is needed.
 
@@ -179,6 +181,10 @@ The Gemini tests use simulated responses. See [third-party notices and synthetic
 
 ## Help improve WordCut
 
+[Ask a question](https://github.com/zzgtylor/WordCut/discussions) · [Report a bug](https://github.com/zzgtylor/WordCut/issues/new/choose) · [Report privately](./SECURITY.md) · [Review and release process](./MAINTAINERS.md)
+
+[Try the blind listening test](https://zzgtylor.github.io/WordCut/listening.html) with headphones. Play both versions of the same cut, write down any clicks or lost syllables and reveal which version used splice protection. The page keeps notes locally. [Share your result](https://github.com/zzgtylor/WordCut/issues/4) if you wish.
+
 [Public roadmap](./ROADMAP.md) · [Good first issues](https://github.com/zzgtylor/WordCut/labels/good%20first%20issue) · [Help wanted](https://github.com/zzgtylor/WordCut/labels/help%20wanted)
 
 Can you test a short timeline in your video editor, or share a case where a filler word changes the meaning of a sentence? [See the contribution guide](./CONTRIBUTING.md) for small, reproducible examples. Please keep private recordings and API keys out of public issues.
@@ -189,7 +195,7 @@ Can you test a short timeline in your video editor, or share a case where a fill
 
 > **[工作室预览版上手指南](./docs/studio-preview.md#中文)** · 打开浏览器里的示例，选中一句话按退格键，或用「重排段落」把结论移到开头。按 ⌘Z 或 Ctrl+Z 可以撤销。
 
-[查看 v0.4.2 可靠性更新](./docs/v0.4.2.md#中文说明) · 选中一个词，点击「校正文字」可更正文稿和字幕，原声与时间戳保持不变。锁图标表示重叠发言共用音轨，文稿与字幕会保留双方内容。
+[查看 v0.5.0 更新](./CHANGELOG.md#中文) · [下载开发包和格式规范](https://github.com/zzgtylor/WordCut/releases/latest) · 选中一个词，点击「校正文字」可更正文稿和字幕，原声与时间戳保持不变。锁图标表示重叠发言共用音轨，文稿与字幕会保留双方内容。
 
 **像改 Word 文档一样剪音频和视频。** 删掉一句口误，把结论移到开头，再粘贴一段补录，声音和画面会跟着文稿走。默认在浏览器本地转写，无需注册、填写密钥或上传素材。试听粗剪后，可以直接导出 MP4、音频或字幕。原文件保持完整。
 
@@ -219,6 +225,10 @@ Can you test a short timeline in your video editor, or share a case where a fill
 [真人剪口对听](https://zzgtylor.github.io/WordCut/voice/) · [视频剪前剪后](https://zzgtylor.github.io/WordCut/examples/) · [功能对比](./docs/comparison.md) · [长文件测试](./docs/benchmarks.md) · [公开路线图](./ROADMAP.md)
 
 ### 开发者工具
+
+[提问与交流](https://github.com/zzgtylor/WordCut/discussions) · [报告问题](https://github.com/zzgtylor/WordCut/issues/new/choose) · [私密安全报告](./SECURITY.md) · [贡献指南](./CONTRIBUTING.md#中文贡献说明)
+
+想帮忙验证剪口，可以参加[随机盲听](https://zzgtylor.github.io/WordCut/listening.html)。长录音验证覆盖 Chrome 中 1、3、8 小时的 WAV 和 MP3，详见[测试方法与限制](./docs/benchmarks.md)。[Final Cut Pro 实测](./docs/edit-safety.md#final-cut-pro-round-trip)使用合成的固定帧率竖屏视频，重连原片后 270 帧逐帧匹配。
 
 [开发者指南](./docs/developers.md#中文快速上手) 提供 JS/TS、Python、命令行、MCP 和 Docker 示例。用同一份 [JSON 任务](./examples/two-takes.json) 可复现剪点、生成字幕、在本机渲染成片，并将工程带回网页继续剪辑。
 
