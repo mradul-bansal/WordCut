@@ -160,3 +160,55 @@ test('sub-frame retained islands do not produce zero-length or overlapping edits
   assert.ok(out.includes('<duration>95</duration>'))
   assert.equal(out.match(/<clipitem id=/g)?.length, 3)
 })
+
+import { linesForCaption } from '../src/captionStyle'
+
+test('wrap mixed subtitles after shortening a gap without changing clocks or breaking text', () => {
+  const speaker = '小林 & Ana'
+  const phrase = '请打开最新版本的WordCut👩🏽‍💻，看看Cafe\u0301里的〈视频〉和 <A&B>。'
+  const raw = tokenize(
+    [
+      { speaker: '小林', text: '准备。', start: 0, end: 1 },
+      { speaker, text: phrase, start: 3, end: 6 },
+      { speaker: 'Joe', text: 'Done.', start: 6, end: 6.5 },
+    ],
+    6.5,
+  )
+  const { tokens: rows } = edit(initial(raw), { type: 'shorten', indices: [1], keep: 0.25 })
+  const track = buildPlan(rows, 6.5)
+  const srt = captions(rows, track, 'srt')
+  const vtt = captions(rows, track, 'vtt')
+  assert.deepEqual(
+    srt
+      .trim()
+      .split('\n\n')
+      .map((x) => x.split('\n')[1]),
+    ['00:00:00,000 --> 00:00:01,000', '00:00:01,250 --> 00:00:04,250', '00:00:04,250 --> 00:00:04,750'],
+  )
+  assert.equal(vtt, 'WEBVTT\n\n' + srt.replace(/^\d+\n/gm, '').replace(/:(\d\d),(\d{3})/g, ':$1.$2'))
+  const body = srt.split('\n\n')[1].split('\n').slice(2)
+  assert.equal(body.length, 2, body.join('|'))
+  assert.equal(
+    body.join(''),
+    '[小林 &amp; Ana] 请打开最新版本的WordCut👩🏽‍💻，看看Cafe\u0301里的〈视频〉和 &lt;A&amp;B&gt;。',
+  )
+  assert.ok(body.some((line) => line.includes('WordCut')))
+  assert.ok(body.some((line) => line.includes('👩🏽‍💻，')))
+  assert.ok(body.some((line) => line.includes('Cafe\u0301')))
+  for (const line of body) assert.doesNotMatch(line, /^[，。、！？〉]/u)
+})
+test('screen wrapping also respects graphemes, punctuation and Latin names at narrow widths', () => {
+  const measure = (s: string) => Array.from(s).length
+  assert.deepEqual(linesForCaption('前👩🏽‍💻后', 2, measure), ['前', '👩🏽‍💻', '后'])
+  assert.deepEqual(linesForCaption('甲乙丙，丁', 3, measure), ['甲乙', '丙，丁'])
+  assert.deepEqual(linesForCaption('甲乙「视频」', 3, measure), ['甲乙', '「视', '频」'])
+  assert.deepEqual(linesForCaption('试用WordCut编辑', 7, measure), ['试用', 'WordCut', '编辑'])
+  assert.deepEqual(linesForCaption('Ae\u0301B', 2, measure), ['A', 'e\u0301', 'B'])
+})
+
+test('a long run of punctuation still makes progress in a narrow viewport', () => {
+  const source = '好' + '！'.repeat(80)
+  const lines = linesForCaption(source, 6, (s) => s.length)
+  assert.equal(lines.join(''), source)
+  assert.ok(lines.every((line) => line.length <= 7))
+})

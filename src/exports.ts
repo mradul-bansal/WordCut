@@ -1,3 +1,4 @@
+import { captionColumns, linesForCaption } from './captionWrap'
 import { splitPlan } from './sequence'
 import { editedAt, needsSpace, type Plan, type Token } from './edl'
 import { tr } from './i18n'
@@ -40,18 +41,6 @@ function timestamp(ms: number, format: Subtitle) {
   return time + (format === 'srt' ? ',' : '.') + String(ms % 1000).padStart(3, '0')
 }
 
-// Approximate double-width glyphs in CJK without splitting a word or an emoji.
-function width(value: string) {
-  let size = 0
-  for (const glyph of value)
-    size += /[\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}、。！？：；，]/u.test(
-      glyph,
-    )
-      ? 2
-      : 1
-  return size
-}
-
 export function cues(tokens: Token[], plan: Plan) {
   const out: Cue[] = []
   const lastMs = Math.round(plan.total * 1000)
@@ -70,7 +59,7 @@ export function cues(tokens: Token[], plan: Plan) {
     const end = toMs(t.end)
     if (end <= start) continue
     const speaker = clean(t.speaker)
-    const size = width(body)
+    const size = captionColumns(body)
     const space = current && needsSpace(current.text, body) ? ' ' : ''
     // All gap tests are in the edited clock, including pauses shortened by the user.
     if (
@@ -109,7 +98,12 @@ export function captions(tokens: Token[], plan: Plan, format: Subtitle): string 
   const blocks = rows.map((cue, i) => {
     const when = timestamp(cue.start, format) + ' --> ' + timestamp(cue.end, format)
     const body = (cue.speaker ? '[' + cue.speaker + '] ' : '') + cue.text
-    return (format === 'srt' ? String(i + 1) + '\n' : '') + when + '\n' + escapeText(body)
+    return (
+      (format === 'srt' ? String(i + 1) + '\n' : '') +
+      when +
+      '\n' +
+      escapeText(linesForCaption(body, 42, captionColumns).join('\n'))
+    )
   })
   return (format === 'vtt' ? 'WEBVTT\n\n' : '') + blocks.join('\n\n') + '\n\n'
 }

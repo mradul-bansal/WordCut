@@ -26,6 +26,17 @@ const resetEn =
 const resetZh =
   /(?:我重(?:新)?[说說](?:一遍|一次)|重(?:新)?[来來]一遍|重[录錄](?:一遍|一次)|我[说說][错錯]了)$/u
 const emphasis = /[!?！？]/u
+const negation = /^(?:[不勿未没沒别別無无非莫甭禁唔]|no|not|never|neither|nor|cannot|\p{L}+n't)$/u
+
+// Quotation marks may share the word's timestamp or be tokens of their own.
+// A quoted example such as “嗯” is speech about a word, not a hesitation.
+function quoted(tokens: readonly Token[], start: number, end: number) {
+  return (
+    /["“‘「『«]$/u.test(tokens[start - 1]?.text ?? '') ||
+    /^["”’」』»]/u.test(tokens[end + 1]?.text ?? '') ||
+    tokens.slice(start, end + 1).some((t) => /["“”「」『』«»]|^['‘]|['’]$/u.test(t.text))
+  )
+}
 const sentenceEnd = /[。.…]["'”’）)]?$/u
 const han = /\p{Script=Han}/u
 const speech = /[\p{L}\p{N}]/u
@@ -73,6 +84,9 @@ function repeatedPhrases(tokens: readonly Token[]): Suggestion[] {
           // with it. Both copies must end on a complete word and clause.
           const otherEnd = owners[next + n - 1]
           if (otherEnd === owners[next + n]) continue
+          // Repeating a prohibition or quote can be intentional emphasis.
+          // Explicit restart cues are evaluated separately below.
+          if (prefix.some((k) => negation.test(k)) || quoted(tokens, start, otherEnd)) continue
           if (
             owners[next + n] === otherEnd + 1 &&
             !sentenceEnd.test(tokens[otherEnd].text) &&
@@ -153,6 +167,7 @@ export function selectedFiller(tokens: readonly Token[], i: number, enabled: Set
     t.protected ||
     t.kind !== 'word' ||
     t.end - t.start > 2.5 ||
+    quoted(tokens, i, i) ||
     t.text.toLowerCase().replace(/^\p{P}+|\p{P}+$/gu, '') !== key
   )
     return false

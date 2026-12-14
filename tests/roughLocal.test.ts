@@ -197,3 +197,49 @@ test('an untranscribed asset must never become a filler, discarded take or adjac
   x[1].breakBefore = true
   assert.deepEqual(localRetakes(x), [])
 })
+
+test('directions keep meaningful Mandarin words unless that exact chip is chosen', () => {
+  // Each token owns a 350 ms interval. Neither cleanup path can split a timestamp.
+  for (const sound of ['嗯', '嗯，', '嗯…']) {
+    const route = timed(['到', '那个', '路口，', sound, '就是', '这家店，', '然后', '右转。'])
+    checkFillers(route, [sound])
+    for (const extra of ['那个', '就是', '然后']) {
+      const enabled = [...defaultFillers, extra]
+      checkFillers(route, extra === '那个' ? [extra, sound] : [sound, extra], enabled)
+      const changed = edit(initial(route), roughAction(roughItems(route, [], { fillers: enabled })))
+      assert.deepEqual(
+        changed.tokens.filter((t) => t.deleted).map((t) => t.text),
+        route.filter((t) => t.text === sound || t.text === extra).map((t) => t.text),
+      )
+      assert.deepEqual(edit(changed, { type: 'undo' }).tokens, route)
+    }
+  }
+  checkFillers(
+    timed(['到', '那', '个', '路口，', '嗯', '，', '就', '是', '这家店，', '然', '后', '右转。']),
+    ['嗯'],
+    fillerWords,
+  )
+  checkFillers(timed(['那个路口，', '嗯，', '就是这家店，', '然后右转。']), ['嗯，'], fillerWords)
+})
+
+test('keep quoted fillers and a repeated warning even if ASR splits the negation', () => {
+  for (const words of [
+    ['他说', '“嗯”', '这个字。'],
+    ['请保留', '「', '呃', '」', '这个字。'],
+    ['The word', '“um”', 'is quoted.'],
+    ['请保留“', '嗯', '”这个字。'],
+    ['我说', '“就是”', '这个词。'],
+  ])
+    checkFillers(timed(words), [], fillerWords)
+  for (const warning of [
+    ['我们不能同意。', '我们不能同意。'],
+    ['明天', '不', '能右转。', '明天不能右转。'],
+    ['不要开门。', '不要开门。'],
+    ['We must not stop.', 'We must not stop.'],
+    ["Don't forget this.", "Don't forget this."],
+    ['“再试一次吧。”', '“再试一次吧。”'],
+    ['“', '我们明天出发。', '我们明天出发。', '”'],
+  ])
+    assert.deepEqual(localRetakes(timed(warning)), [], warning.join('|'))
+  assert.equal(localRetakes(timed(['今天不能出发。', '我重说一遍，', '今天不能出门。'])).length, 1)
+})

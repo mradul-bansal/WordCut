@@ -1,3 +1,5 @@
+import { linesForCaption } from './captionWrap'
+export { linesForCaption } from './captionWrap'
 import { lastBefore } from './edl'
 import type { Cue } from './exports'
 
@@ -25,37 +27,6 @@ export function activeCues(rows: Cue[], ms: number, names: boolean) {
     if (c.end > ms) list.push((names && c.speaker ? '[' + c.speaker + '] ' : '') + c.text)
   }
   return list.reverse().join('\n')
-}
-export function linesForCaption(text: string, width: number, measure: (s: string) => number) {
-  const lines: string[] = []
-  for (const line of text.split('\n')) {
-    let current = ''
-    for (const part of line.trim().split(/(\s+)/u)) {
-      if (!part) continue
-      if (measure(current + part) <= width) {
-        current += part
-        continue
-      }
-      if (current.trim()) {
-        lines.push(current.trim())
-        current = ''
-      }
-      if (!part.trim()) continue
-      if (measure(part) <= width) {
-        current = part
-        continue
-      }
-      for (const glyph of part) {
-        if (current && measure(current + glyph) > width) {
-          lines.push(current)
-          current = ''
-        }
-        current += glyph
-      }
-    }
-    if (current.trim()) lines.push(current.trim())
-  }
-  return lines
 }
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 
