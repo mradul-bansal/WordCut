@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>WordCut · Blind listening / 剪口盲听</title>
+    <link rel="icon" href="/brand.svg" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <a href="./"><img width="28" height="28" src="/brand.svg" alt="" /> WordCut</a
+        ><button id="lang" type="button">中文</button>
+      </header>
+      <div class="intro">
+        <p class="kicker" id="progress">01 / 03</p>
+        <h1>
+          <span lang="en">Which cut sounds cleaner?</span><span lang="zh">哪个剪口听起来更自然？</span>
+        </h1>
+        <p lang="en">
+          Listen for the transition from “is” to “Greek”. Each three-second version removes “really”. The
+          order is random and the levels are matched.
+        </p>
+        <p lang="zh">
+          留意 “is” 到 “Greek” 的衔接。两版都删了 “really”，每段 3 秒，顺序随机，响度已按均方根匹配。
+        </p>
+      </div>
+      <section>
+        <div class="row">
+          <label for="mode"><span lang="en">Playback</span><span lang="zh">试听来源</span></label>
+          <select id="mode">
+            <option value="preview">Preview · 预览</option>
+            <option value="wav">WAV</option>
+            <option value="mp3">MP3</option>
+          </select>
+        </div>
+        <div class="pair">
+          <button class="play" id="a"><span lang="en">Play A</span><span lang="zh">播放 A</span></button>
+          <button class="play" id="b"><span lang="en">Play B</span><span lang="zh">播放 B</span></button>
+        </div>
+        <div class="row">
+          <p id="status" role="status"></p>
+          <button id="stop" disabled><span lang="en">Stop</span><span lang="zh">停止</span></button>
+        </div>
+      </section>
+      <form>
+        <h2><span lang="en">What did you hear?</span><span lang="zh">听到了什么？</span></h2>
+        <p lang="en">Mark any issues you heard. Leave both columns clear if you heard none.</p>
+        <p lang="zh">勾选你听到的问题。两段都没有问题时可全部留空。</p>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col"><span lang="en">Issue</span><span lang="zh">问题</span></th>
+              <th scope="col">A</th>
+              <th scope="col">B</th>
+            </tr>
+          </thead>
+          <tbody id="observations"></tbody>
+        </table>
+        <label class="gear" for="device"
+          ><span lang="en">Headphones or speakers · optional</span
+          ><span lang="zh">耳机或扬声器 · 选填</span></label
+        >
+        <input id="device" type="text" maxlength="80" autocomplete="off" />
+        <button class="primary" id="reveal" type="submit" disabled>
+          <span lang="en">Show comparison</span><span lang="zh">查看对照结果</span>
+        </button>
+      </form>
+      <section id="report" hidden>
+        <h2><span lang="en">Your listening note</span><span lang="zh">你的试听记录</span></h2>
+        <p lang="en">
+          Copy before starting another round. No answers are sent or saved. You can share a redacted note on
+          <a href="https://github.com/zzgtylor/WordCut/issues/4">issue #4</a>.
+        </p>
+        <p lang="zh">
+          开始下一轮前可复制下方记录。页面不会保存或上传答案。你可以去
+          <a href="https://github.com/zzgtylor/WordCut/issues/4">议题 #4</a> 分享脱敏后的试听感受。
+        </p>
+        <textarea readonly rows="7" id="notes" aria-label="Listening note / 试听记录"></textarea>
+        <button type="button" id="again">
+          <span lang="en">Shuffle again</span><span lang="zh">重新随机排序</span>
+        </button>
+      </section>
+      <footer>
+        <p>
+          <a href="./voice/"
+            ><span lang="en">Original recording and edit</span><span lang="zh">原始录音与示范剪辑</span></a
+          >
+        </p>
+        <p>
+          Oscar Wilde · <a href="https://librivox.org/reviews-by-oscar-wilde/">John Rose / LibriVox</a> ·
+          <a href="https://www.openslr.org/12">LibriSpeech 1272-128104-0003</a> ·
+          <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+        </p>
+        <p lang="en">
+          WordCut contributors resampled the mono recording to 24 kHz, aligned the words, made two edits and
+          matched their playback levels.
+          <a href="https://github.com/zzgtylor/WordCut/blob/main/docs/listening.md">Method</a>
+        </p>
+        <p lang="zh">
+          WordCut 贡献者将录音转为 24 kHz 单声道，校准文字时间，生成两种剪辑并匹配播放电平。<a
+            href="https://github.com/zzgtylor/WordCut/blob/main/docs/listening.md"
+            >测试方法</a
+          >
+        </p>
+      </footer>
+    </main>
+    <script type="module" src="/src/listeningPage.ts"></script>
+  </body>
+</html>

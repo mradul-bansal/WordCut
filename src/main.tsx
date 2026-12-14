@@ -170,6 +170,18 @@ function Editor({
     open('export')
   }
   const pending = (dirty || !track.demo) && drafts.status !== 'saved'
+  const saving = pending && drafts.status === 'saving'
+  const [slowSave, setSlowSave] = useState(false)
+  useEffect(() => {
+    if (!saving) {
+      setSlowSave(false)
+      return
+    }
+    // A delayed IndexedDB transaction can still complete. Offer a backup
+    // without cancelling the write or asserting that it succeeded or failed.
+    const timer = window.setTimeout(() => setSlowSave(true), 30000)
+    return () => window.clearTimeout(timer)
+  }, [saving])
   useEffect(() => {
     if (!pending && switchTo) {
       setModal(switchTo)
@@ -657,12 +669,32 @@ function Editor({
           </button>
         </nav>
       </header>
+      {saving && slowSave && (
+        <div className="warning-bar save-slow" role="status">
+          {track.pendingHash ? (
+            tr(
+              '仍在校验原片，请保持页面打开。校验完成后可以备份剪辑。',
+              'Still verifying the original. Keep this tab open. Backup will be available after verification.',
+            )
+          ) : (
+            <>
+              {tr(
+                '草稿仍在保存中。请保持页面打开，保留原片，并先备份剪辑。',
+                'Still saving. Keep this tab open and keep your original media. You can back up your edits now.',
+              )}
+              <button onClick={openBackup}>{tr('导出 JSON 备份', 'Back up JSON')}</button>
+            </>
+          )}
+        </div>
+      )}
       {drafts.error && (
         <div className="warning-bar save-failed" role="alert">
           <CircleAlert size={16} />
           {drafts.error}
           <button onClick={retrySave}>{tr('重试保存', 'Retry save')}</button>
-          {!track.pendingHash && <button onClick={openBackup}>{tr('导出 JSON 备份', 'Back up JSON')}</button>}
+          {!track.pendingHash && (
+            <button onClick={openBackup}>{tr('导出 JSON 备份', 'Back up JSON')}</button>
+          )}
         </div>
       )}
       {track.partial ? (
@@ -900,7 +932,9 @@ function Editor({
           }}
         />
       )}
-      {modal === 'voices' && <SpeakerDialog doc={doc} buffer={track.buffer} close={close} apply={compose} />}
+      {modal === 'voices' && (
+        <SpeakerDialog doc={doc} buffer={track.buffer} close={close} apply={compose} />
+      )}
       {modal === 'terms' && (
         <TermsDialog doc={doc} close={close} apply={(d, index) => compose(d, [], index)} />
       )}

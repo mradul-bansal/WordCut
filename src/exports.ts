@@ -1,3 +1,4 @@
+import { captionColumns, wrapSubtitle } from './captionWrap'
 import { splitPlan } from './sequence'
 import { editedAt, needsSpace, type Plan, type Token } from './edl'
 import { tr } from './i18n'
@@ -40,18 +41,6 @@ function timestamp(ms: number, format: Subtitle) {
   return time + (format === 'srt' ? ',' : '.') + String(ms % 1000).padStart(3, '0')
 }
 
-// Approximate double-width glyphs in CJK without splitting a word or an emoji.
-function width(value: string) {
-  let size = 0
-  for (const glyph of value)
-    size += /[\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}、。！？：；，]/u.test(
-      glyph,
-    )
-      ? 2
-      : 1
-  return size
-}
-
 export function cues(tokens: Token[], plan: Plan) {
   const out: Cue[] = []
   const lastMs = Math.round(plan.total * 1000)
@@ -70,7 +59,7 @@ export function cues(tokens: Token[], plan: Plan) {
     const end = toMs(t.end)
     if (end <= start) continue
     const speaker = clean(t.speaker)
-    const size = width(body)
+    const size = captionColumns(body)
     const space = current && needsSpace(current.text, body) ? ' ' : ''
     // All gap tests are in the edited clock, including pauses shortened by the user.
     if (
@@ -109,7 +98,7 @@ export function captions(tokens: Token[], plan: Plan, format: Subtitle): string 
   const blocks = rows.map((cue, i) => {
     const when = timestamp(cue.start, format) + ' --> ' + timestamp(cue.end, format)
     const body = (cue.speaker ? '[' + cue.speaker + '] ' : '') + cue.text
-    return (format === 'srt' ? String(i + 1) + '\n' : '') + when + '\n' + escapeText(body)
+    return (format === 'srt' ? String(i + 1) + '\n' : '') + when + '\n' + escapeText(wrapSubtitle(body))
   })
   return (format === 'vtt' ? 'WEBVTT\n\n' : '') + blocks.join('\n\n') + '\n\n'
 }
@@ -287,18 +276,19 @@ function fcpxml(m: Description) {
       d = m.rate.numerator
     return n % d === 0 ? String(n / d) + 's' : n + '/' + d + 's'
   }
+  // Final Cut validates the project color space separately from the camera's.
+  // Let it identify original media on import, even when the dimensions match.
   const formats = [
-    `    <format id="r1" frameDuration="${time(1)}" width="${m.width}" height="${m.height}" fieldOrder="progressive"/>`,
+    `    <format id="r1" frameDuration="${time(1)}" width="${m.width}" height="${m.height}" colorSpace="1-1-1 (Rec. 709)"/>`,
   ]
   if (m.used.some((i) => !m.assets[i].video))
     formats.push('    <format id="r3" name="FFFrameRateUndefined"/>')
   const files = m.used.map((i) => {
     const a = m.assets[i]
-    let format = a.video ? 'r1' : 'r3'
-    if (a.video && (a.video.width !== m.width || a.video.height !== m.height)) {
-      format = 'r' + (i * 2 + 5)
+    const format = a.video ? 'r' + (i * 2 + 5) : 'r3'
+    if (a.video) {
       formats.push(
-        `    <format id="${format}" frameDuration="${time(1)}" width="${a.video.width}" height="${a.video.height}" fieldOrder="progressive"/>`,
+        `    <format id="${format}" frameDuration="${time(1)}" width="${a.video.width}" height="${a.video.height}"/>`,
       )
     }
     return [

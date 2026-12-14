@@ -18,6 +18,7 @@ async function fullTranscription(page: Page) {
 test('resumes an interrupted local transcription after reloading and reimporting the same recording', async ({
   page,
 }, info) => {
+  test.setTimeout(540000)
   await page.goto('./')
   const dialog = page.getByRole('dialog')
   const status = dialog.getByRole('status')
@@ -26,14 +27,14 @@ test('resumes an interrupted local transcription after reloading and reimporting
   // has been saved and the next window is actually running on the CPU.
   await expect(status).toContainText(
     /Transcribing locally · CPU \(WASM\) · [1-9]\d?% · Part 2\/4 · \d+ s elapsed/,
-    { timeout: 80000 },
+    { timeout: 180000 },
   )
   await expect(status).not.toContainText('Resume unavailable')
   await page.reload()
   await fullTranscription(page)
   await expect(status).toContainText('Resumed at 20 s', { timeout: 60000 })
   await page.screenshot({ path: info.outputPath('checkpoint.png') })
-  await expect(dialog).toHaveCount(0, { timeout: 90000 })
+  await expect(dialog).toHaveCount(0, { timeout: 240000 })
   await expect(page.locator('.draft-btn.saved')).toBeVisible()
 
   await button(page, 'Export').click()

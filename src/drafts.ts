@@ -593,9 +593,12 @@ export async function loadDraft(
       if (
         !row.sources.length ||
         row.sources[0].hash !== track.hash ||
-        Math.abs(row.sources[0].duration - track.duration) > 0.1
+        Math.abs(row.sources[0].duration - track.duration) > DECODER_DRIFT
       )
         throw damaged()
+      // Keep verified media identity and the authored clock together. Decoder
+      // padding belongs to the sample reader, not subsequent draft revisions.
+      track = { ...track, duration: row.sources[0].duration }
       for (let i = 0; i < extraBlobs.length; i++) {
         signal?.throwIfAborted()
         const source = row.sources[i + 1],
@@ -606,8 +609,8 @@ export async function loadDraft(
           lastModified: source.lastModified,
         })
         const decoded = await makeTrack(file, source.demo, signal, onStatus, source.hash)
-        extras.push(decoded)
-        if (decoded.hash !== source.hash || Math.abs(decoded.duration - source.duration) > 0.1)
+        extras.push({ ...decoded, duration: source.duration })
+        if (decoded.hash !== source.hash || Math.abs(decoded.duration - source.duration) > DECODER_DRIFT)
           throw damaged()
       }
     } else

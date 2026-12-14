@@ -17,7 +17,7 @@ import {
 } from 'lucide-react'
 import { defaultFillers, fillerWords, fillerKey, gapStatus, type Token, type Plan, fmt } from './edl'
 import { tr } from './i18n'
-import { selectedFiller } from './rough'
+import { selectedFiller, quotationMask } from './rough'
 import type { RoughOptions } from './RoughDialog'
 import { slider } from './Timeline'
 import type { Suggestion } from './ai'
@@ -79,10 +79,11 @@ export function Tools({
   const list = useMemo(() => {
     const map = new Map<string, number[]>()
     const allowed = new Set(fillerWords)
+    const quoted = quotationMask(tokens)
     tokens.forEach((t, i) => {
       if (t.deleted || t.kind !== 'word') return
       const key = fillerKey(t)
-      if (!selectedFiller(tokens, i, allowed)) return
+      if (!selectedFiller(tokens, i, allowed, quoted)) return
       if (!map.has(key)) map.set(key, [])
       map.get(key)!.push(i)
     })

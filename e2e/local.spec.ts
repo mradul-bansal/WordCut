@@ -1,10 +1,23 @@
-import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { Input, BlobSource, MP4 } from 'mediabunny'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const dialog = (page: Page) => page.getByRole('dialog')
 const file = (page: Page) => page.locator('.import-dialog input[type=file]').first()
+// Cold WASM startup and first audio inference are separate waits. Use a
+// finite wall-clock bound even if the elapsed-seconds indicator still ticks.
+async function waitForRecognition(page: Page, ready: Locator, windows = 1) {
+  const failure = dialog(page).getByRole('alert')
+  const running = dialog(page)
+    .getByRole('status')
+    .filter({ hasText: /Transcribing locally/ })
+  await expect(running.or(ready).or(failure).first()).toBeVisible({ timeout: 120000 })
+  await expect(ready.or(failure).first()).toBeVisible({ timeout: 150000 * windows })
+  if (await failure.isVisible()) throw new Error(await failure.innerText())
+  await expect(ready).toBeVisible()
+}
+
 async function enter(page: Page) {
   const unexpected: string[] = []
   const models: string[] = []
@@ -52,6 +65,7 @@ function wordErrorRate(reference: string[], actual: string[]) {
 
 for (const model of ['base', 'tiny'] as const) {
   test(`LibriSpeech WER and private on-device transcription with ${model}`, async ({ page }, info) => {
+    test.setTimeout(330000)
     const { unexpected, models } = await enter(page)
     const select = page.getByLabel('Local model')
     await expect(select).toHaveValue('base')
@@ -63,9 +77,7 @@ for (const model of ['base', 'tiny'] as const) {
     await expect(dialog(page).getByRole('status')).toContainText(
       new RegExp('Whisper ' + model + ' .*%', 'i'),
     )
-    await expect(dialog(page).getByRole('heading', { name: 'AI Rough Cut' })).toBeVisible({
-      timeout: 100000,
-    })
+    await waitForRecognition(page, dialog(page).getByRole('heading', { name: 'AI Rough Cut' }))
     await dialog(page).getByRole('button', { name: 'Close', exact: true }).click()
     await expect(page.locator('.draft-btn.saved')).toBeVisible()
     const words: { text: string }[] = JSON.parse(await readFile('public/voice/words.json', 'utf8'))
@@ -113,6 +125,7 @@ test('imports a real MP4, applies a rough cut and exports H.264/AAC', async ({ p
 test('60 s local preview protects the tail, resumes after reload and preserves undo', async ({
   page,
 }, info) => {
+  test.setTimeout(900000)
   const { unexpected, models } = await enter(page)
   // Hold the original's SHA-256 stream open. The preview must be editable
   // before verification, with no unverified draft, backup or continuation.
@@ -139,7 +152,7 @@ test('60 s local preview protects the tail, resumes after reload and preserves u
   await file(page).setInputFiles('public/demo.mp3')
   await dialog(page).getByRole('checkbox').uncheck()
   await button(page, 'Try 60 s').click()
-  await expect(button(page, 'Continue transcription')).toBeVisible({ timeout: 120000 })
+  await waitForRecognition(page, button(page, 'Continue transcription'), 3)
   await expect(page.locator('.words').first()).toContainText(/\p{Script=Han}/u)
   const count = await page.locator('.words [data-idx]').count()
   await page.locator('.words [data-idx]').first().click()
@@ -161,10 +174,10 @@ test('60 s local preview protects the tail, resumes after reload and preserves u
   await page.screenshot({ path: info.outputPath('trial.png') })
   await button(page, 'Continue transcription').click()
   await Promise.race([
-    expect(page.locator('.preview-banner')).toHaveCount(0, { timeout: 100000 }),
+    expect(page.locator('.preview-banner')).toHaveCount(0, { timeout: 210000 }),
     dialog(page)
       .getByRole('alert')
-      .innerText({ timeout: 100000 })
+      .innerText({ timeout: 210000 })
       .then((text) => {
         throw new Error(text)
       }),
@@ -237,10 +250,11 @@ async function verifyExport(page: Page, info: TestInfo, reference: boolean) {
 test('transcribes a video, checks the suggested edits and exports it without JSON or a key', async ({
   page,
 }, info) => {
+  test.setTimeout(420000)
   const { unexpected, models } = await enter(page)
   await file(page).setInputFiles('public/examples/before.mp4')
   await button(page, 'Transcribe locally').click()
-  await expect(dialog(page).getByRole('heading', { name: 'AI Rough Cut' })).toBeVisible({ timeout: 100000 })
+  await waitForRecognition(page, dialog(page).getByRole('heading', { name: 'AI Rough Cut' }))
   await button(page, 'Review edits').click()
   await expect(dialog(page).getByRole('checkbox').first()).toBeVisible()
   await page.screenshot({ path: info.outputPath('local-video.png') })

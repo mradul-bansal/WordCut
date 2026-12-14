@@ -89,7 +89,7 @@
   padding-top: 14px;
 }
 .guard-actions,
-.warning-bar.save-failed {
+.warning-bar:is(.save-failed, .save-slow) {
   flex-wrap: wrap;
 }
 .guard-actions .btn.discard {
@@ -100,10 +100,10 @@
   padding-block: 6px;
   font-size: 0.84rem;
 }
-.warning-bar.save-failed {
+.warning-bar:is(.save-failed, .save-slow) {
   font-size: 0.83rem;
   line-height: 1.45;
 }
-.warning-bar.save-failed button {
+.warning-bar:is(.save-failed, .save-slow) button {
   white-space: nowrap;
 }

@@ -6,6 +6,7 @@ import type { AudioSource } from './source'
 import { partialTokens, readPartial, type PartialTranscript } from './partial'
 import {
   correctDuration,
+  DECODER_DRIFT,
   extendProtected,
   isMp3,
   recoveredBoundary,
@@ -169,7 +170,7 @@ export function openDocument(
           !file.hash ||
           saved.sha256 !== file.hash ||
           !Number.isFinite(saved.duration) ||
-          Math.abs(saved.duration - file.duration) > 0.1
+          Math.abs(saved.duration - file.duration) > DECODER_DRIFT
         )
       })
     )

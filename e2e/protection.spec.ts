@@ -257,3 +257,91 @@ test('a denied system clipboard leaves the media available in the project and ex
   await page.keyboard.press('Control+v')
   await expect(page.locator('.words .token:not(.silence)')).toHaveCount(6)
 })
+
+test('while a write is pending a backup stays available without marking it saved', async ({ page }) => {
+  await page.clock.install()
+  await open(page)
+  await page.evaluate(() => {
+    const proto = IDBTransaction.prototype
+    const descriptor = Object.getOwnPropertyDescriptor(proto, 'oncomplete')!
+    const delayed: (() => void)[] = []
+    Object.defineProperty(proto, 'oncomplete', {
+      ...descriptor,
+      set(this: IDBTransaction, listener: EventListener) {
+        if (this.mode !== 'readwrite' || !this.objectStoreNames.contains('edits')) {
+          descriptor.set!.call(this, listener)
+          return
+        }
+        descriptor.set!.call(this, (e: Event) => delayed.push(() => listener.call(this, e)))
+      },
+    })
+    Object.assign(window, {
+      releaseSave: () => {
+        Object.defineProperty(proto, 'oncomplete', descriptor)
+        delayed.forEach((done) => done())
+      },
+      writeReached: () => delayed.length > 0,
+    })
+  })
+  await cut(page)
+  await page.waitForFunction(() => (window as unknown as { writeReached: () => boolean }).writeReached())
+  await expect(page.locator('.draft-btn.saving')).toBeVisible()
+  await expect(page.locator('.save-slow')).toHaveCount(0)
+  await page.clock.fastForward(31000)
+  const warning = page.locator('.save-slow')
+  await expect(warning).toBeVisible()
+  await expect(page.locator('.save-failed,.draft-btn.saved')).toHaveCount(0)
+  await warning.getByRole('button', { name: 'Back up JSON' }).click()
+  const pending = page.waitForEvent('download')
+  await button(page, 'Export JSON').click()
+  const backup = JSON.parse(await readFile(await (await pending).path(), 'utf8'))
+  expect(backup.tokens[1].deleted).toBe(true)
+  await expect(warning).toBeVisible()
+  await page.evaluate(() => (window as unknown as { releaseSave: () => void }).releaseSave())
+  await saved(page)
+  await expect(warning).toHaveCount(0)
+  await page.reload()
+  await expect(word(page, 1)).toHaveClass(/deleted/)
+})
+test('a first draft rejected by Chromium storage still has a restorable backup and retry', async ({
+  page,
+  context,
+}) => {
+  await page.goto('./')
+  const client = await context.newCDPSession(page)
+  const origin = new URL(page.url()).origin
+  try {
+    await client.send('Storage.overrideQuotaForOrigin', { origin, quotaSize: 1 })
+    const details = await client.send('Storage.getUsageAndQuota', { origin })
+    expect(details.overrideActive).toBe(true)
+    await en(page).click()
+    const inputs = dialog(page).locator('input[type=file]')
+    await inputs.first().setInputFiles('public/voice/before.wav')
+    await button(page, 'Project / JSON').click()
+    await inputs
+      .last()
+      .setInputFiles({
+        name: 'clock.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(words)),
+      })
+    await button(page, 'Open project').click()
+    await expect(page.locator('.draft-btn.error')).toBeVisible()
+    await cut(page)
+    await expect(page.locator('.save-failed')).toBeVisible()
+    await button(page, 'Back up JSON').click()
+    const download = page.waitForEvent('download')
+    await button(page, 'Export JSON').click()
+    const backup = JSON.parse(await readFile(await (await download).path(), 'utf8'))
+    expect(backup.tokens[1].deleted).toBe(true)
+    expect(backup.audio.sha256).toMatch(/^[0-9a-f]{64}$/)
+    await client.send('Storage.overrideQuotaForOrigin', { origin })
+    await button(page, 'Retry save').click()
+    await saved(page)
+    await page.reload()
+    await expect(word(page, 1)).toHaveClass(/deleted/)
+  } finally {
+    await client.send('Storage.overrideQuotaForOrigin', { origin })
+    await client.detach()
+  }
+})

@@ -1,3 +1,4 @@
+import { DECODER_DRIFT } from '../src/mp3Recovery'
 import { createReadStream } from 'node:fs'
 import { lstat, link, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join, resolve } from 'node:path'
@@ -82,7 +83,10 @@ async function originals(paths: string[], refs?: { sha256?: string; duration?: n
   const used = new Set<string>()
   const matching = refs.map((ref) => {
     const source = files.find((f) => f.metadata.sha256 === ref?.sha256)
-    if (!source || (ref.duration !== undefined && Math.abs(source.metadata.duration - ref.duration) > 0.1))
+    if (
+      !source ||
+      (ref.duration !== undefined && Math.abs(source.metadata.duration - ref.duration) > DECODER_DRIFT)
+    )
       throw new Error('Provide matching original media for every source. Check SHA-256 and duration.')
     used.add(source.metadata.sha256)
     return source
@@ -153,11 +157,16 @@ async function batch(
       let v = `[${frame}]`
       const picture = file.metadata.picture
       if (file.picture && picture && clip.end > picture.start && clip.start < picture.end) {
-        // Accurate seeks can land between frames. Anchor the first decoded
-        // frame to the cut while retaining real leading audio-only gaps.
+        // Seek timestamps retain the time between the cut and the next real
+        // frame. Cover that leading fraction only. Resetting all PTS to the
+        // first packet can advance an entire VFR take by a missing frame.
         const delay = seconds(Math.max(0, picture.start - clip.start))
+        // Compensate for the rounding of this clip’s output offset. Leave
+        // the final picture in place until its actual presentation end.
+        const phase = seconds(clip.offset - Math.round(clip.offset * fps) / fps)
+        const pts = `if(eq(N,0),${delay}/TB,max(${delay}/TB,PTS+${phase}/TB))`
         filters.push(
-          `[${i}:${file.picture.index}]setpts=PTS-STARTPTS+${delay}/TB,scale=${width}:${height}:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1,format=yuv420p[fg${i}]`,
+          `[${i}:${file.picture.index}]setpts='${pts}',scale=${width}:${height}:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1,format=yuv420p[fg${i}]`,
         )
         v += `[fg${i}]overlay=eof_action=pass:repeatlast=0:x=(W-w)/2:y=(H-h)/2,`
       }
