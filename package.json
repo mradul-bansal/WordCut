@@ -1,11 +1,14 @@
 {
   "name": "wordcut-studio",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "description": "Edit podcasts and talking-head videos by editing their transcripts.",
   "type": "module",
   "private": true,
   "scripts": {
     "dev": "vite",
+    "build:tools": "node --import tsx scripts/build-tools.mjs",
+    "test:tools": "node --test tools/*.test.mjs",
+    "schemas": "node --import tsx scripts/build-tools.mjs --write-schemas",
     "build": "tsc --noEmit && vite build",
     "eval:rough": "node --import tsx scripts/eval-rough.ts",
     "test": "node --import tsx --test tests/*.test.ts",
