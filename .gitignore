@@ -13,3 +13,8 @@ coverage/
 /public/ort/
 /test-results/
 /playwright-report/
+
+# Local SDK and Python packaging outputs
+/build/
+__pycache__/
+*.egg-info/

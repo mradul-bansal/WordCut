@@ -3,6 +3,14 @@ import { editedAt, needsSpace, type Plan, type Token } from './edl'
 import { tr } from './i18n'
 import type { Track } from './project'
 
+// XML needs source metadata, never audio samples or an open File.
+type TimelineSource = Pick<
+  Track,
+  'name' | 'title' | 'duration' | 'video' | 'audio' | 'picture' | 'sequence'
+> & {
+  assets?: TimelineSource[]
+  buffer: Pick<Track['buffer'], 'numberOfChannels' | 'sampleRate'>
+}
 type Subtitle = 'srt' | 'vtt'
 type Timeline = 'fcpxml' | 'xml'
 type Options = { fps?: number; path?: string; paths?: string[] }
@@ -190,7 +198,7 @@ export function frameEdits(plan: Plan, duration: number, rate: Rate) {
 
 // Immutable source order is not necessarily playback order. Snap cumulative
 // offsets, not each clip in isolation, including repeats of a whole file.
-export function sourceFrames(track: Track, plan: Plan, settings: { rate: Rate }) {
+export function sourceFrames(track: TimelineSource, plan: Plan, settings: { rate: Rate }) {
   const { rate } = settings
   if (!track.sequence || !track.assets) {
     const { segments, length } = frameEdits(plan, track.duration, rate)
@@ -223,7 +231,7 @@ export function sourceFrames(track: Track, plan: Plan, settings: { rate: Rate })
   return { length, runs }
 }
 
-function describe(track: Track, plan: Plan, options: Options) {
+function describe(track: TimelineSource, plan: Plan, options: Options) {
   const rate = rateFor(options.fps ?? track.video?.fps ?? 30)
   const fps = rate.numerator / rate.denominator
   const { runs: segments, length } = sourceFrames(track, plan, { rate })
@@ -398,7 +406,12 @@ function xmeml(m: Description) {
   ].join('\n')
 }
 
-export function timelineXml(track: Track, plan: Plan, format: Timeline, options: Options = {}): string {
+export function timelineXml(
+  track: TimelineSource,
+  plan: Plan,
+  format: Timeline,
+  options: Options = {},
+): string {
   const meta = describe(track, plan, options)
   return format === 'fcpxml' ? fcpxml(meta) : xmeml(meta)
 }

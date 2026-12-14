@@ -29,3 +29,14 @@ export function setLanguage(next: Language, persist = true) {
     /* session only */
   }
 }
+
+/** A synchronous library call must not change the editor or persisted language. */
+export function withLanguage<T>(next: Language, read: () => T): T {
+  const previous = lang
+  lang = next
+  try {
+    return read()
+  } finally {
+    lang = previous
+  }
+}

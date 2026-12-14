@@ -1,4 +1,12 @@
-import { TAIL_LIMIT, lastBefore, type Token, type Plan, type Span, type Arrangement } from './edl'
+import {
+  paragraphs,
+  TAIL_LIMIT,
+  lastBefore,
+  type Token,
+  type Plan,
+  type Span,
+  type Arrangement,
+} from './edl'
 import { mediaStart, validTrim } from './cutRanges'
 import { tr } from './i18n'
 import type { Track } from './project'
@@ -206,6 +214,38 @@ export function join(sections: Arrangement[], separate = true): Arrangement {
   }
   if (!tokens.length) throw new Error(tr('请至少保留一个片段。', 'Keep at least one section.'))
   return { tokens, sequence }
+}
+
+export function reorderParagraphs(doc: Arrangement, order: number[]) {
+  const rows = paragraphs(doc.tokens)
+  if (
+    order.length !== rows.length ||
+    new Set(order).size !== rows.length ||
+    order.some((i) => !Number.isInteger(i) || !rows[i])
+  )
+    throw new Error(tr('段落顺序无效。', 'Invalid paragraph order.'))
+  if (order.every((v, i) => v === i)) return doc
+  if (doc.tokens.some((t) => t.protected && t.kind === 'pause'))
+    throw new Error(tr('请先完成尾段转写。', 'Finish transcribing the protected tail first.'))
+  const groups: Arrangement[] = []
+  let first = order[0]
+  for (let pos = 0; pos < order.length; pos++) {
+    const i = order[pos],
+      row = rows[i]
+    if (i !== pos && doc.tokens.slice(row.first, row.last + 1).some((t) => t.protected))
+      throw new Error(
+        tr(
+          '重叠发言共用音轨，请保留锁定段落的顺序。',
+          'Keep locked overlapping voices in their original positions.',
+        ),
+      )
+    // Do not introduce a seam inside adjacent, unchanged overlapping speech.
+    if (order[pos + 1] !== i + 1) {
+      groups.push(section(doc, rows[first].first, row.last + 1))
+      first = order[pos + 1]
+    }
+  }
+  return join(groups)
 }
 
 export function removeSelection(doc: Arrangement, a: number, b: number) {
