@@ -16,6 +16,8 @@ test('release assembly checks version, ships only public inputs and refuses to o
   for (const path of [script, 'package.json', 'build/wordcut', 'schemas', 'examples/two-takes.json']) {
     await cp(path, join(dir, path), { recursive: true })
   }
+  const verifier = 'scripts/verify-release.py'
+  await cp(verifier, join(dir, verifier))
   const release = join(dir, 'build/release')
   await mkdir(release)
   const wheel = 'wordcut_studio-' + pkg.version + '-py3-none-any.whl'
@@ -29,6 +31,59 @@ test('release assembly checks version, ships only public inputs and refuses to o
   await writeFile(join(dir, 'package.json'), JSON.stringify({ ...pkg, version: '0.0.0-stale' }))
   assert.match(run().stderr, /Rebuild the toolkit/)
   await writeFile(join(dir, 'package.json'), JSON.stringify(pkg))
+  const rejected = run()
+  assert.notEqual(rejected.status, 0, 'A plain text file cannot serve as a wheel')
+  assert.match(rejected.stderr, /Invalid wheel/)
+  const sampleWheel = (version, extra = '') => {
+    const made = spawnSync(
+      process.env.PYTHON || 'python3',
+      [
+        '-c',
+        `
+from base64 import urlsafe_b64encode
+from hashlib import sha256
+from sys import argv
+from zipfile import ZipFile
+with ZipFile(argv[1], 'w') as wheel:
+    info = 'wordcut_studio-' + argv[2] + '.dist-info/'
+    wheel.writestr(info+'METADATA','Name: wordcut-studio\\nVersion: '+argv[3]+'\\n')
+    for key in ('WHEEL','licenses/LICENSE','top_level.txt'):
+        wheel.writestr(info+key, 'fixture')
+    for key in ('__init__.py','engine.mjs','py.typed','ZOD-LICENSE.txt'):
+        wheel.writestr('wordcut/'+key, 'fixture')
+    if argv[4] and argv[4] != 'incorrect-digest':
+        wheel.writestr(argv[4], 'unexpected')
+    rows = []
+    for key in wheel.namelist():
+        data = wheel.read(key)
+        digest = urlsafe_b64encode(sha256(data).digest()).decode().rstrip('=')
+        rows.append(f'{key},sha256={digest},{len(data)}')
+    rows.append(info+'RECORD,,')
+    record = '\\n'.join(rows)
+    if argv[4] == 'incorrect-digest':
+        record = record.replace('sha256=', 'sha256=X', 1)
+    wheel.writestr(info+'RECORD',record)
+`,
+        join(release, wheel),
+        pkg.version,
+        version,
+        extra,
+      ],
+      { cwd: dir, encoding: 'utf8' },
+    )
+    assert.equal(made.status, 0, made.stderr)
+  }
+  sampleWheel('0.1.0')
+  assert.match(run().stderr, /Wheel metadata/)
+  sampleWheel(pkg.version, 'scratch.txt')
+  assert.match(run().stderr, /Unexpected wheel contents/)
+  sampleWheel(pkg.version, 'incorrect-digest')
+  assert.match(run().stderr, /Wheel RECORD mismatch/)
+  sampleWheel(pkg.version)
+  const extra = join(dir, 'build/wordcut/scratch.txt')
+  await writeFile(extra, 'not intended for publication')
+  assert.match(run().stderr, /Unexpected npm contents/)
+  await rm(extra)
   const built = run()
   assert.equal(built.status, 0, built.stderr)
   const files = [tar, wheel, 'job-v1.schema.json', 'edl-v5.schema.json', 'two-takes.json']

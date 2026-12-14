@@ -41,7 +41,7 @@ Use a failing example before fixing a bug. Run the checks relevant to the change
 | Editor or draft | Run `npm run build`, then `npm run test:browser`. Check undo, redo and reloading an edited draft. Use both languages. |
 | Media timing | Add a small fixture, compare decoded audio or video and run [the clock check](./docs/edit-safety.md). Note sample rate, fps and whether the source uses variable frame intervals. |
 | Local retakes | Add a case to [the tests](./tests/roughLocal.test.ts) and run `npm run --silent eval:rough`. Explain missed edits and false positives separately. |
-| SDK, CLI, schemas or MCP | Run `npm run build:tools` and `npm run test:tools` with FFmpeg and ffprobe on PATH. Keep the example plan, TypeScript declarations and CLI results consistent. |
+| SDK, CLI, schemas or MCP | Run `npm run build:tools` and `npm run test:tools` with FFmpeg, ffprobe and Python 3.9+ on PATH. The packaging test also uses Bash and shasum. Keep the example plan, TypeScript declarations and CLI results consistent. |
 | Python | Follow [the local wheel instructions](./python/README.md), install the built package and run `python3 -m pytest -xvs python/tests`. |
 | Docker | Run `bash scripts/test-docker.sh` with Docker running. It checks the Studio health endpoint and a CLI render with networking disabled. |
 

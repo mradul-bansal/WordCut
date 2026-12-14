@@ -26,6 +26,7 @@ stage="$(mktemp -d build/wordcut-release.XXXXXX)"
 trap 'rm -rf -- "$stage"' EXIT
 npm pack ./build/wordcut --silent --ignore-scripts --pack-destination "$stage"
 cp "build/release/$wheel" schemas/job-v1.schema.json schemas/edl-v5.schema.json examples/two-takes.json "$stage/"
+"${PYTHON:-python3}" scripts/verify-release.py "$version" "$stage/$wheel" "$stage/$tarball"
 (
   cd "$stage"
   shasum -a 256 "$tarball" "$wheel" job-v1.schema.json edl-v5.schema.json two-takes.json > SHA256SUMS
