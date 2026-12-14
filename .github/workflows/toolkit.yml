@@ -1,0 +1,70 @@
+name: Developer toolkit
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Prepare the media and wheel toolchains
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends ffmpeg
+          python3 -m pip install "setuptools>=68" wheel pytest pytest-cov
+      - run: npm ci --ignore-scripts
+      - run: npm run build:tools
+      - run: npm run test:tools
+      - name: Assemble the versioned packages, examples and checksums
+        run: |
+          export SOURCE_DATE_EPOCH="$(git log -1 --pretty=%ct)"
+          npm run build:python
+          bash scripts/package-release.sh
+      - name: Install and verify the Python distribution
+        run: |
+          python3 -m pip install --no-index build/distribution/*.whl
+          python3 -m pytest -xvs --cov=wordcut --cov-fail-under=80 python/tests
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.12.0'
+      - name: Install the npm tarball at the minimum supported Node version
+        run: |
+          consumer="$(mktemp -d)"
+          cp examples/plan.mjs build/distribution/two-takes.json build/distribution/*.tgz "$consumer"
+          cd "$consumer"
+          npm install --ignore-scripts --no-fund --no-audit ./*.tgz
+          node plan.mjs
+          node_modules/.bin/wordcut validate two-takes.json
+      - name: Save tested distributions
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: wordcut-packages
+          path: build/distribution/
+          if-no-files-found: error
+          retention-days: 7
+
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify read-only Studio and render with networking disabled
+        run: bash scripts/test-docker.sh
