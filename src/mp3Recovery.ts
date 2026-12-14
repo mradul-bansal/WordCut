@@ -1,8 +1,8 @@
 import { MIN_PAUSE, TAIL_LIMIT, type History, type Patch, type Token } from './edl'
 import { tr } from './i18n'
-import type { Track } from './project'
+import type { ProjectSource } from './project'
 
-export function isMp3(track: Track) {
+export function isMp3(track: ProjectSource) {
   // New imports record the detected format, old projects may only know the filename.
   return !track.video && (track.mp3 ?? (/\.mp3$/i.test(track.name) || track.file?.type === 'audio/mpeg'))
 }

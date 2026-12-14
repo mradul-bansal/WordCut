@@ -1,43 +1,13 @@
-import { paragraphs, tokenize, type Token, type Arrangement } from './edl'
+import { tokenize, type Token, type Arrangement } from './edl'
 import { fingerprint, openDocument, type Track } from './project'
 import { tr } from './i18n'
 import { inspectGaps, isCaptionFile, parseCaptions } from './intake'
-import { join, section, fromTrack } from './sequence'
+import { fromTrack } from './sequence'
 import { transcribeLocal, preferredDevice, type LocalLanguage } from './localAsr'
 import { recognitionText } from './recognitionText'
 import type { LocalModel } from './localModel'
 
-export function reorderParagraphs(doc: Arrangement, order: number[]) {
-  const rows = paragraphs(doc.tokens)
-  if (
-    order.length !== rows.length ||
-    new Set(order).size !== rows.length ||
-    order.some((i) => !Number.isInteger(i) || !rows[i])
-  )
-    throw new Error(tr('段落顺序无效。', 'Invalid paragraph order.'))
-  if (order.every((v, i) => v === i)) return doc
-  if (doc.tokens.some((t) => t.protected && t.kind === 'pause'))
-    throw new Error(tr('请先完成尾段转写。', 'Finish transcribing the protected tail first.'))
-  const groups: Arrangement[] = []
-  let first = order[0]
-  for (let pos = 0; pos < order.length; pos++) {
-    const i = order[pos],
-      row = rows[i]
-    if (i !== pos && doc.tokens.slice(row.first, row.last + 1).some((t) => t.protected))
-      throw new Error(
-        tr(
-          '重叠发言共用音轨，请保留锁定段落的顺序。',
-          'Keep locked overlapping voices in their original positions.',
-        ),
-      )
-    // Do not introduce a seam inside adjacent, unchanged overlapping speech.
-    if (order[pos + 1] !== i + 1) {
-      groups.push(section(doc, rows[first].first, row.last + 1))
-      first = order[pos + 1]
-    }
-  }
-  return join(groups)
-}
+export { reorderParagraphs } from './sequence'
 export const isScript = (f: File) => isCaptionFile(f) || /\.json$/i.test(f.name)
 export type MediaPair = { file: File; data?: File }
 export function groupImports(files: File[]): MediaPair[] {

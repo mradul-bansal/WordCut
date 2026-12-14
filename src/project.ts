@@ -84,7 +84,16 @@ export function validCorrection(text: unknown, maxLength = 120): text is string 
   )
 }
 
-export function projectData(track: Track, tokens: Token[]) {
+// Opening or serializing edit decisions only requires metadata. The same
+// functions can be used in a worker or CLI without constructing a player.
+export type ProjectSource = Pick<Track, 'name' | 'duration' | 'hash' | 'title' | 'video' | 'mp3'> & {
+  file?: { type: string }
+  assets?: ProjectSource[]
+  sequence?: Span[]
+  partial?: PartialTranscript
+}
+
+export function projectData(track: ProjectSource, tokens: Token[]) {
   if (!track.hash)
     throw new Error(
       tr('原片校验尚未完成，暂时无法备份。', 'Wait for media verification before backing up.'),
@@ -126,8 +135,8 @@ export function projectData(track: Track, tokens: Token[]) {
 }
 export function openDocument(
   doc: unknown,
-  track: Track,
-  extras: Track[] = [],
+  track: ProjectSource,
+  extras: ProjectSource[] = [],
 ): { title: string; tokens: Token[]; partial?: PartialTranscript; sequence?: Span[] } {
   if (Array.isArray(doc)) {
     if (doc.some((w, i) => !w || w.start < (doc[i - 1]?.start || 0) || w.end > track.duration + 0.25))
