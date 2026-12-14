@@ -121,6 +121,9 @@ function prepare(job: Job) {
       first,
       media.slice(1),
     )
+    opened.assetDurations?.forEach((duration, i) => {
+      media[i].duration = duration
+    })
     title = opened.title
     doc = {
       tokens: opened.tokens,

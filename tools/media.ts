@@ -175,8 +175,7 @@ async function batch(
   }
   const videoLabels = labels.filter((l) => l.startsWith('[v'))
   const audioLabels = labels.filter((l) => l.startsWith('[a'))
-  if (video) {
-    if (!videoLabels.length) throw new Error('Keep at least one frame in this batch')
+  if (video && videoLabels.length) {
     filters.push(
       videoLabels.join('') +
         `concat=n=${videoLabels.length}:v=1:a=0,settb=expr=1/${video.fps},setpts=N[video]`,
@@ -184,7 +183,7 @@ async function batch(
   }
   filters.push(audioLabels.join('') + `concat=n=${audioLabels.length}:v=0:a=1,asetpts=N/SR/TB[audio]`)
   args.push('-filter_complex', filters.join(';'))
-  if (video)
+  if (video && videoLabels.length)
     args.push(
       '-map',
       '[video]',
@@ -203,11 +202,12 @@ async function batch(
       '-pix_fmt',
       'yuv420p',
     )
-  args.push('-map', '[audio]', ...encoding(output, intermediate), output)
+  if (intermediate && videoLabels.length) args.push(output + '.mkv')
+  const sound = intermediate ? output + '.wav' : output
+  args.push('-map', '[audio]', ...encoding(sound), sound)
   await execute('ffmpeg', args)
 }
-function encoding(out: string, intermediate = false) {
-  if (intermediate) return ['-c:a', 'pcm_s16le']
+function encoding(out: string) {
   switch (extname(out).toLowerCase()) {
     case '.wav':
       return ['-c:a', 'pcm_s16le', '-rf64', 'auto']
@@ -256,36 +256,41 @@ export async function render(job: Job, paths: string[], out: string, fps?: numbe
       const count = (rate: number) => Math.round(end * rate) - Math.round(clip.offset * rate)
       return { ...clip, frames: video ? count(video.fps) : 0, samples: count(48000) }
     })
+    if (video && !clips.some((c) => c.frames)) throw new Error('Keep at least one video frame')
     const size = 12
     if (clips.length <= size) await batch(files, clips, video, output, false)
     else {
-      const lines = ['ffconcat version 1.0']
+      // A sub-frame group still owns audio. Use separate concat lists so a
+      // group with no picture never drops sound or adds a fabricated frame.
+      const audioParts: string[] = [],
+        videoParts: string[] = []
       for (let start = 0; start < clips.length; start += size) {
-        const name = 'part' + start + '.mkv'
+        const name = 'part' + start
         const part = clips.slice(start, start + size)
         await batch(files, part, video, join(dir, name), true)
-        lines.push('file ' + name, 'duration ' + seconds(part.reduce((n, c) => n + c.samples, 0) / 48000))
+        audioParts.push(name + '.wav')
+        if (part.some((c) => c.frames)) videoParts.push(name + '.mkv')
       }
-      await writeFile(join(dir, 'queue.txt'), lines.join('\n') + '\n')
-      await execute('ffmpeg', [
-        '-v',
-        'error',
-        '-nostdin',
-        '-n',
-        '-f',
-        'concat',
-        '-safe',
-        '1',
-        '-i',
-        join(dir, 'queue.txt'),
-        // Intermediates use no B-frames. Recover exact frame positions from
-        // the packet index instead of accumulating Matroska millisecond rounding.
-        ...(video
-          ? ['-c:v', 'copy', '-bsf:v', `setts=ts=N/(${video.fps}*TB):duration=1/(${video.fps}*TB)`]
-          : []),
-        ...encoding(output),
-        output,
-      ])
+      const input = async (name: string, parts: string[]) => {
+        const path = join(dir, name)
+        await writeFile(path, ['ffconcat version 1.0', ...parts.map((p) => 'file ' + p), ''].join('\n'))
+        return ['-f', 'concat', '-safe', '1', '-i', path]
+      }
+      const args = ['-v', 'error', '-nostdin', '-n', ...(await input('sound.txt', audioParts))]
+      if (video) {
+        // No B-frames in the intermediates. Restore a single frame clock.
+        args.push(
+          ...(await input('picture.txt', videoParts)),
+          '-map',
+          '1:v',
+          '-c:v',
+          'copy',
+          '-bsf:v',
+          `setts=ts=N/(${video.fps}*TB):duration=1/(${video.fps}*TB)`,
+        )
+      }
+      args.push('-map', '0:a', '-af', 'asetpts=N/SR/TB', ...encoding(output), output)
+      await execute('ffmpeg', args)
     }
     const decoded = await probe(output)
     const durations = [Number(decoded.audio.duration ?? decoded.metadata.duration)]

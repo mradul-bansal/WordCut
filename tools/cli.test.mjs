@@ -138,3 +138,21 @@ test('fractional edits stay on the speech clock across multiple batches and pres
   assert.equal(luma.stdout.length, Number(video.nb_frames))
   assert.equal(luma.stdout.filter((x) => x <= 5).length, 0, 'This fixture has no black frames at any cut')
 })
+
+test('the last batch may contain less than one video frame, without losing the last audio samples', async (t) => {
+  const path = await temporary(t)
+  const media = 'public/examples/before.mp4'
+  const job = JSON.parse(run(['init', 'src/demo-en.json', '--media', media]))
+  const times = Array.from({ length: 24 }, (_, i) => i * 0.2).concat([29.995, 30])
+  job.sources[0].words = times.slice(1).map((end, i) => ({ start: times[i], end, text: 'Word ' + i }))
+  job.edits = [{ op: 'cut', indices: Array.from({ length: 12 }, (_, i) => 2 * i + 1) }]
+  const out = path('tail.mp4')
+  const result = JSON.parse(run(['render', '-', '--media', media, '--out', out], job))
+  assert.equal(result.clips, 13)
+  const probe = spawnSync('ffprobe', ['-v', 'error', '-show_streams', '-of', 'json', out], {
+    encoding: 'utf8',
+  })
+  const streams = JSON.parse(probe.stdout).streams
+  assert.equal(Number(streams.find((s) => s.codec_type === 'video').nb_frames), 60)
+  assert.ok(Math.abs(Number(streams.find((s) => s.codec_type === 'audio').duration) - 2.405) < 0.002)
+})

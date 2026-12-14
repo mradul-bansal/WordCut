@@ -179,3 +179,26 @@ test('an edited gap can be put back by undo, invalid metadata cannot be made int
   assert.throws(() => plan(subtitles(251)))
   assert.throws(() => plan({ ...request(), project: { format: 'wordcut-edl', version: 3 } }))
 })
+
+test('a linked v5 project retains the saved clock with shorter and longer decoders', () => {
+  const project = JSON.parse(exportEdit(request(), 'edl'))
+  for (const delta of [-0.01, 0.01, -0.099, 0.099]) {
+    const job: Job = {
+      version: 1,
+      project,
+      sources: [{ name: 'renamed.wav', duration: source.duration + delta, sha256: source.sha256 }],
+    }
+    assert.equal(plan(job).duration, 3)
+    assert.equal(JSON.parse(exportEdit(job, 'edl')).assets[0].duration, 3)
+    assert.equal(job.sources[0].duration, source.duration + delta)
+  }
+  for (const delta of [-0.11, 0.11]) {
+    assert.throws(() =>
+      plan({
+        version: 1,
+        project,
+        sources: [{ name: source.name, duration: source.duration + delta, sha256: source.sha256 }],
+      }),
+    )
+  }
+})
