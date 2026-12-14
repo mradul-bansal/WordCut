@@ -319,7 +319,10 @@ function audioView(sources: AudioSource[], sequence: Span[]): AudioSource {
         if (b <= a) continue
         const rate = source.sampleRate
         const offset = Math.round(span.start * sampleRate) + a - start
-        const end = offset + b - a
+        // A verified, slightly shorter decode can have a few missing samples
+        // at EOF. Leave silence there on every read, even across a page edge.
+        const end = Math.min(offset + b - a, Math.round((source.length * sampleRate) / rate))
+        if (end <= offset) continue
         const pad = rate === sampleRate ? 0 : PAD + 1
         const first = Math.floor((offset * rate) / sampleRate) - pad,
           last = Math.ceil((end * rate) / sampleRate) + pad

@@ -380,7 +380,9 @@ export function ImportDialog({
   const [device, setDevice] = useState(preferredDevice)
   const [cached, setCached] = useState<LocalModel>()
   const { check, loading: checking, failed } = useVideoCheck(media)
-  const estimate = check ? movieAdvice(check.video, check.seconds, diskAvailable(), check.codecs) : undefined
+  const estimate = check
+    ? movieAdvice(check.video, check.seconds, diskAvailable(), check.codecs)
+    : undefined
   useEffect(() => {
     let active = true
     void isModelCached(model).then((hit) => {
@@ -509,9 +511,20 @@ export function ImportDialog({
             ),
           )
         commit({
-          track: { ...track, title: opened.title, partial: opened.partial },
+          track: {
+            ...track,
+            title: opened.title,
+            partial: opened.partial,
+            duration: opened.assetDurations?.[0] ?? track.duration,
+          },
           ...(opened.sequence
-            ? { extras, history: { ...initial(opened.tokens), sequence: opened.sequence } }
+            ? {
+                extras: extras.map((source, i) => ({
+                  ...source,
+                  duration: opened.assetDurations?.[i + 1] ?? source.duration,
+                })),
+                history: { ...initial(opened.tokens), sequence: opened.sequence },
+              }
             : {}),
           tokens:
             captions || Array.isArray(doc)
@@ -725,7 +738,9 @@ export function ImportDialog({
                   }}
                 >
                   <option value="cpu">{tr('CPU 兼容 · 推荐', 'CPU compatibility · Recommended')}</option>
-                  <option value="auto">{tr('尝试 WebGPU · 失败转 CPU', 'Try WebGPU · CPU fallback')}</option>
+                  <option value="auto">
+                    {tr('尝试 WebGPU · 失败转 CPU', 'Try WebGPU · CPU fallback')}
+                  </option>
                 </select>
               </label>
             </div>

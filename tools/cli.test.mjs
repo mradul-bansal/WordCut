@@ -156,3 +156,25 @@ test('the last batch may contain less than one video frame, without losing the l
   assert.equal(Number(streams.find((s) => s.codec_type === 'video').nb_frames), 60)
   assert.ok(Math.abs(Number(streams.find((s) => s.codec_type === 'audio').duration) - 2.405) < 0.002)
 })
+
+test('init and SDK agree on the inclusive 100ms metadata tolerance', async (t) => {
+  const path = await temporary(t)
+  const media = 'public/examples/before.mp4'
+  const base = JSON.parse(run(['init', 'src/demo-en.json', '--media', media]))
+  for (const delta of [-0.1, 0.1, -0.101, 0.101]) {
+    const job = structuredClone(base)
+    const source = job.sources[0]
+    source.duration = 30 + delta
+    delete source.picture
+    source.words = [
+      { text: 'First', start: 0, end: 1 },
+      { text: 'Last', start: 28, end: 29 },
+    ]
+    const script = path('clock' + delta + '.wordcut.json')
+    const project = JSON.parse(exportEdit(job, 'edl'))
+    await writeFile(script, JSON.stringify(project))
+    const args = ['init', script, '--media', media]
+    if (Math.abs(delta) <= 0.1) assert.equal(plan(JSON.parse(run(args))).duration, 30 + delta)
+    else assert.match(run(args, undefined, false), /matching original/)
+  }
+})

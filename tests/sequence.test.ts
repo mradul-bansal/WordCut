@@ -682,3 +682,66 @@ test('a deleted paragraph opener cannot bridge two source recordings in plain te
     ['One', 'Two'],
   )
 })
+
+test('a v5 draft retains each verified source clock through another edit, save, undo and JSON backup', async () => {
+  const id = 'v5-clock-drift'
+  const original = [material(), material(1)]
+  const merged = join([doc(), fromTrack(doc().tokens, 3, 1)])
+  const history = { ...initial(merged.tokens), sequence: merged.sequence }
+  await saveDraft(id, 0, renderTrack(original, merged.sequence), history)
+  const shorter = material(0, 2.99),
+    longer = material(1, 3.01)
+  const read = () =>
+    loadDraft(id, undefined, undefined, async (file) => (file.name === shorter.name ? shorter : longer))
+  try {
+    const loaded = await read()
+    const sources = [loaded.track, ...loaded.extras!]
+    assert.deepEqual(
+      sources.map((t) => t.duration),
+      [3, 3],
+    )
+    assert.deepEqual(
+      sources.map((t) => t.buffer.duration),
+      [2.99, 3.01],
+    )
+    const edited = edit(loaded.history, { type: 'toggle', indices: [1] })
+    const view = renderTrack(sources, edited.sequence)
+    const backup = JSON.parse(projectData(view, edited.tokens))
+    assert.deepEqual(
+      backup.assets.map((a: Track) => a.duration),
+      [3, 3],
+    )
+    assert.deepEqual(openDocument(backup, shorter, [longer]).assetDurations, [3, 3])
+    await saveDraft(id, 1, view, edited)
+    const again = await read()
+    assert.deepEqual(edit(again.history, { type: 'undo' }).tokens, history.tokens)
+    await assert.rejects(
+      loadDraft(id, undefined, undefined, async (file) =>
+        file.name === shorter.name ? material(0, 2.88) : longer,
+      ),
+    )
+  } finally {
+    await deleteDraft(id, (await listDrafts()).find((r) => r.id === id)!.revision)
+  }
+})
+
+test('decoder padding past EOF is silent, including reads which straddle the last sample', async () => {
+  for (const sampleRate of [8000, 16000]) {
+    const a = material(0, 2.99, 8000)
+    const view = renderTrack(
+      [a, material(1, 1, sampleRate)],
+      [
+        { asset: 1, start: 0, end: 1 },
+        { asset: 0, start: 0, end: 3 },
+      ],
+    )
+    const first = Math.round(3.98 * sampleRate),
+      end = 4 * sampleRate,
+      actualEnd = Math.round(3.99 * sampleRate)
+    const [combined] = await view.buffer.read(first, end)
+    const [padding] = await view.buffer.read(actualEnd, end)
+    assert.ok(combined[0] > 0)
+    assert.ok(padding.every((s) => s === 0))
+    assert.deepEqual(combined.slice(actualEnd - first), padding)
+  }
+})

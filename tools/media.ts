@@ -1,3 +1,4 @@
+import { DECODER_DRIFT } from '../src/mp3Recovery'
 import { createReadStream } from 'node:fs'
 import { lstat, link, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join, resolve } from 'node:path'
@@ -82,7 +83,10 @@ async function originals(paths: string[], refs?: { sha256?: string; duration?: n
   const used = new Set<string>()
   const matching = refs.map((ref) => {
     const source = files.find((f) => f.metadata.sha256 === ref?.sha256)
-    if (!source || (ref.duration !== undefined && Math.abs(source.metadata.duration - ref.duration) > 0.1))
+    if (
+      !source ||
+      (ref.duration !== undefined && Math.abs(source.metadata.duration - ref.duration) > DECODER_DRIFT)
+    )
       throw new Error('Provide matching original media for every source. Check SHA-256 and duration.')
     used.add(source.metadata.sha256)
     return source
