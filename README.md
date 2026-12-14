@@ -69,7 +69,7 @@ The default **On device** mode runs multilingual Whisper Base. Tiny is faster an
 ### Other ways to import
 
 - **Gemini** uses a [Google AI Studio key](https://aistudio.google.com/apikey) and [Gemini Transcribe 1](https://aistudio.google.com/docs/transcribe). Confirm the upload to send audio to Google. WordCut extracts a video’s audio locally. This path accepts up to eight hours and requests speaker identification for recordings up to 15 minutes.
-- **Project / JSON** accepts original media with a matching `.wordcut.json` backup, a time-ordered array of words, or SRT / WebVTT captions. Subtitles start as whole cues. Try the [English word array](./src/demo-en.json) with [its MP3](./public/demo-en.mp3). Word timings are seconds in the original recording. This path skips model downloads.
+- **Project / JSON** accepts original media with a matching `.wordcut.json` backup, a time-ordered array of words, or SRT / WebVTT captions. Subtitles start as whole cues. Try the [English word array](./src/demo-en.json) with [its MP3](./public/demo-en.mp3). Word timings are seconds in the original recording. This path skips model downloads. See the [bilingual word-level JSON guide](./docs/import-word-json.md) for a full walkthrough, including seconds versus milliseconds and the difference from a saved project.
 
 ```json
 [
