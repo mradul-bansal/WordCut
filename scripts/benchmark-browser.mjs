@@ -99,11 +99,12 @@ async function run(id, url, dir) {
     args: ['--disable-webgpu', '--enable-precise-memory-info'],
   })
   const errors = []
-  let interval
+  let interval, diagnosticPage
   try {
     const browser = context.browser()
     result.browser = browser.version()
     const page = context.pages()[0] ?? (await context.newPage())
+    diagnosticPage = page
     page.setDefaultTimeout(180000)
     page.on('pageerror', (e) => errors.push(e.message))
     page.on('crash', () => errors.push('renderer crash'))
@@ -297,7 +298,21 @@ async function run(id, url, dir) {
     assert.ok(result.heapMiB > 0)
     console.log(JSON.stringify(result))
   } catch (error) {
-    console.error({ result, errors })
+    const status = await diagnosticPage
+      ?.evaluate(async () => {
+        const { usage, quota } = await navigator.storage.estimate()
+        const draft = document.querySelector('.draft-btn')
+        return {
+          usage,
+          quota,
+          label: draft?.textContent,
+          state: draft?.className,
+          title: draft?.title,
+          progress: document.querySelector('.export-panel progress')?.value,
+        }
+      })
+      .catch(() => undefined)
+    console.error({ result, errors, status })
     throw error
   } finally {
     clearInterval(interval)

@@ -75,3 +75,15 @@ The audio and accompanying timing data in this example are available under [Crea
 ## 中文试听说明
 
 [点此对听真人朗读](https://zzgtylor.github.io/WordCut/voice/)。先听 A，再听 B，注意 “Greek” 的尾音与 “and” 前的呼吸。手动删除 “after all” 后，原录音从 9.90 秒缩短至 9.07 秒，保留了 0.48 秒的停顿。将原始 WAV 与逐词 JSON 一起导入可自行剪辑，换成工程 JSON 则能查看已有剪点。该样本采用本地强制对齐，未调用 Gemini。音频及配套时间数据遵循上面的 CC BY 4.0 许可。
+
+## Blind listening with matched playback levels
+
+[Open the listening test](https://zzgtylor.github.io/WordCut/listening.html). This is a separate cut of the same reading. Choose Preview, WAV or MP3, then play both versions to the end before looking at the mapping. The page randomizes the mapping independently for each round. Switching formats discards the last note. Copy it first if you want to compare rounds. Nothing is sent to the project automatically.
+
+The test uses three seconds of 24 kHz mono audio starting at 2.900 seconds. Both versions remove “really” from “work is really Greek”. We deliberately marked the start of “Greek” 30 ms late to simulate a timing error. One version removes 3,840–4,400 ms and joins the PCM directly. WordCut protects the onset, removes 3,840–4,370 ms and uses a 30 ms equal-power overlap across the join. The two changes are tested together. This test cannot attribute a difference to either change alone.
+
+Preview reads the same floating-point mixer as playback. WAV and MP3 encode those excerpts with the Studio codecs and decode them in the browser. Playback gains match the RMS of the two decoded excerpts with peak headroom. This controls a level cue, without claiming a calibrated loudness measurement. The two edited files above remain unchanged.
+
+For [issue #4](https://github.com/zzgtylor/WordCut/issues/4), include the mode, playback device, listener count, click, missing attack, doubled syllable or odd pause for each letter, and the revealed mapping. Include a round with no perceived difference if that is what you heard. Do not submit private speech or identifying details. Automated playback checks do not count as listeners.
+
+[中文盲听](https://zzgtylor.github.io/WordCut/listening.html)使用上方的授权朗读，删掉 “really”，将下一个词的标注故意推迟 30 毫秒。播放两版后再揭晓随机分组，分别记录是否有爆音、吞字、音节重复或停顿不自然。切换格式会开始新一轮，请先复制想保留的记录。页面不会自动上传答案。
